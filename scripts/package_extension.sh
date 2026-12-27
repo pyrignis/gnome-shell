@@ -3,7 +3,7 @@ set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 EXTENSION_DIR="$ROOT/french-republican-calendar@pyrignis.github.io"
-UUID=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["uuid"])' "$EXTENSION_DIR/metadata.json")
+UUID=$(uv run --no-project python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["uuid"])' "$EXTENSION_DIR/metadata.json")
 ARCHIVE="$ROOT/$UUID.zip"
 GNOME_ARCHIVE="$ROOT/$UUID.shell-extension.zip"
 STAGING=$(mktemp -d)
@@ -31,5 +31,5 @@ else
     (cd "$STAGING/$UUID" && zip -q -r "$ARCHIVE" .)
 fi
 
-python3 "$ROOT/scripts/validate_archive.py" "$ARCHIVE"
+uv run --no-project python3 "$ROOT/scripts/validate_archive.py" "$ARCHIVE"
 printf '%s\n' "$ARCHIVE"

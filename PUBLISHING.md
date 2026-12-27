@@ -24,12 +24,10 @@ The extension uses the independent identity `french-republican-calendar@pyrignis
    ./scripts/package_extension.sh
    ```
 
-4. Run the same static analyzer used by extensions.gnome.org reviewers:
+4. Run the same static analyzer used by extensions.gnome.org reviewers, with [uv](https://docs.astral.sh/uv/) installed:
 
    ```sh
-   python3 -m venv /tmp/frc-shexli
-   /tmp/frc-shexli/bin/pip install --upgrade shexli
-   /tmp/frc-shexli/bin/shexli french-republican-calendar@pyrignis.github.io.zip
+   uvx --from shexli shexli french-republican-calendar@pyrignis.github.io.zip
    ```
 
    Review every finding. Document any false positive when resubmitting.
