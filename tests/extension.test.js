@@ -1,0 +1,108 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { extensionDir, extensionPath, loadExtension } from './helpers/gnome-shell.js';
+
+const metadata = JSON.parse(fs.readFileSync(path.join(extensionDir, 'metadata.json'), 'utf8'));
+
+test('metadata and runtime files satisfy the GNOME extension layout', () => {
+  assert.equal(metadata.uuid, path.basename(extensionDir));
+  assert.deepEqual(metadata['shell-version'], ['45', '46', '47', '48']);
+  assert.ok(Number.isInteger(metadata.version) && metadata.version > 0);
+  assert.ok(metadata.name);
+  assert.ok(metadata.description);
+  assert.equal(metadata['gettext-domain'], 'FRC');
+
+  for (const file of [
+    'extension.js',
+    'stylesheet.css',
+    'icon.svg',
+    'COPYING',
+    'locale/fr/LC_MESSAGES/FRC.mo'
+  ]) {
+    assert.ok(fs.existsSync(path.join(extensionDir, file)), `Missing ${file}`);
+  }
+});
+
+test('extension uses the GNOME 45 module and Extension contracts', async () => {
+  const source = fs.readFileSync(extensionPath, 'utf8');
+  assert.doesNotMatch(source, /\bimports\.(?:gi|ui|misc|mainloop)\b/);
+  assert.doesNotMatch(source, /\bMainloop\b/);
+  assert.doesNotMatch(source, /\bExtensionUtils\b/);
+  assert.doesNotMatch(source, /this\.actor\b/);
+  assert.match(source, /from 'gi:\/\//);
+  assert.match(source, /from 'resource:\/\/\/org\/gnome\/shell\//);
+  assert.match(source, /export default class \w+ extends Extension/);
+
+  const harness = await loadExtension([2024, 8, 22]);
+  assert.ok(harness.ExtensionClass.prototype instanceof harness.Extension);
+  assert.equal(harness.state.registered.metadata.GTypeName, 'FrenchRepublicanCalendar_TopMenu');
+});
+
+test('enable displays 1 Vendemiaire an I and disable releases GNOME resources', async () => {
+  const harness = await loadExtension([1792, 8, 22]);
+  const extension = new harness.ExtensionClass();
+  extension.enable();
+
+  assert.equal(harness.state.added.name, 'frenchrepublicancalendar-menu');
+  assert.equal(harness.state.added.position, 1);
+  assert.equal(harness.state.added.box, 'center');
+  const indicator = harness.state.added.indicator;
+  assert.equal(indicator.toptext, '1<sup>er</sup> Vendémiaire, year 1');
+  assert.equal(indicator.longdatetext, 'Primidi, 1<sup>er</sup> Vendémiaire, an I');
+  assert.equal(indicator.longdatebtext, '<i>Raisin</i>, jour 1 de la première décade');
+  assert.equal(indicator.toplabel.markup, indicator.toptext);
+  assert.equal(harness.state.timers.size, 1);
+
+  extension.disable();
+  assert.equal(indicator.destroyed, true);
+  assert.equal(harness.state.timers.size, 0);
+  for (const button of ['_morebackButton', '_backButton', '_offsetButton', '_forwardButton', '_moreforwardButton']) {
+    assert.equal(indicator[button].signals.size, 0);
+  }
+});
+
+test('the original calculation returns 18 Brumaire an VIII for 9 November 1799', async () => {
+  const harness = await loadExtension([1799, 10, 9]);
+  const extension = new harness.ExtensionClass();
+  extension.enable();
+  const indicator = harness.state.added.indicator;
+
+  assert.equal(indicator.toptext, '18 Brumaire, year 8');
+  assert.equal(indicator.longdatetext, 'Octidi, 18 Brumaire, an VIII');
+  assert.equal(indicator.longdatebtext, '<i>Dentelaire</i>, jour 8 de la deuxième décade');
+  extension.disable();
+});
+
+test('a modern equinox produces finite date, Julian day and ISO labels', async () => {
+  const harness = await loadExtension([2024, 8, 22]);
+  const extension = new harness.ExtensionClass();
+  extension.enable();
+  const indicator = harness.state.added.indicator;
+
+  assert.equal(indicator.toptext, '1<sup>er</sup> Vendémiaire, year 233');
+  assert.equal(indicator.juliantext, '<b>Julian day</b> 2460575');
+  assert.equal(indicator.isotext, '<b>ISO-8601 date</b> 2024-09-22');
+  assert.doesNotMatch(JSON.stringify(indicator), /NaN/);
+  extension.disable();
+});
+
+test('offset controls change the displayed day without replacing the calculation', async () => {
+  const harness = await loadExtension([1793, 8, 21]);
+  const extension = new harness.ExtensionClass();
+  extension.enable();
+  const indicator = harness.state.added.indicator;
+
+  assert.equal(indicator.toptext, '5<sup>e</sup> Sans-culottides, year 1');
+  assert.equal(indicator.longdatetext, 'jour des récompenses, an I');
+  indicator.changeOffsetPlusOne();
+  assert.equal(indicator.offsetval, 1);
+  assert.equal(indicator.toptext, '5<sup>e</sup> Sans-culottides, year 1');
+  assert.equal(indicator.longdatetext, 'Primidi, 1<sup>er</sup> Vendémiaire, an II');
+  assert.equal(indicator.offsettext, '<b>Tomorrow</b>');
+  indicator.changeOffsetToday();
+  assert.equal(indicator.offsetval, 0);
+  assert.equal(indicator.longdatetext, 'jour des récompenses, an I');
+  extension.disable();
+});
