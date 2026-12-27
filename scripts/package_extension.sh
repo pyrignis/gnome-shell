@@ -2,7 +2,7 @@
 set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-EXTENSION_DIR="$ROOT/FRC@jcdubacq.dubacq.fr"
+EXTENSION_DIR="$ROOT/french-republican-calendar@pyrignis.github.io"
 UUID=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["uuid"])' "$EXTENSION_DIR/metadata.json")
 ARCHIVE="$ROOT/$UUID.zip"
 GNOME_ARCHIVE="$ROOT/$UUID.shell-extension.zip"

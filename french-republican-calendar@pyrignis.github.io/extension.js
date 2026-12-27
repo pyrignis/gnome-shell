@@ -451,9 +451,9 @@ const astro = new Astro();
 
 const FrenchRepublicanCalendarTopMenu = GObject.registerClass(
     {
-        GTypeName: 'FrenchRepublicanCalendar_TopMenu'
+        GTypeName: 'FrenchRepublicanCalendarPyrignis_TopMenu'
     },
-    class FrenchRepublicanCalendar_TopMenu 
+    class FrenchRepublicanCalendarPyrignis_TopMenu
     extends PanelMenu.Button {
         _init() {
             super._init(0.5,"FRC");
@@ -628,12 +628,38 @@ const FrenchRepublicanCalendarTopMenu = GObject.registerClass(
                 GLib.source_remove(this.timeout);
                 this.timeout = null;
             }
-            let buttons = ['_morebackButton','_backButton','_offsetButton','_forwardButton','_moreforwardButton'];
-            for (let i = 0;i<buttons.length;i++) {
-                let b = this[buttons[i]];
-                if (b && b.disconnector) {
-                    b.disconnect(b.disconnector);
-                }
+            if (this.offsetlabel) {
+                this.offsetlabel.destroy();
+                this.offsetlabel = null;
+            }
+            if (this._morebackButton) {
+                this._morebackButton.disconnect(this._morebackButton.disconnector);
+                this._morebackButton.destroy();
+                this._morebackButton = null;
+            }
+            if (this._backButton) {
+                this._backButton.disconnect(this._backButton.disconnector);
+                this._backButton.destroy();
+                this._backButton = null;
+            }
+            if (this._offsetButton) {
+                this._offsetButton.disconnect(this._offsetButton.disconnector);
+                this._offsetButton.destroy();
+                this._offsetButton = null;
+            }
+            if (this._forwardButton) {
+                this._forwardButton.disconnect(this._forwardButton.disconnector);
+                this._forwardButton.destroy();
+                this._forwardButton = null;
+            }
+            if (this._moreforwardButton) {
+                this._moreforwardButton.disconnect(this._moreforwardButton.disconnector);
+                this._moreforwardButton.destroy();
+                this._moreforwardButton = null;
+            }
+            if (this._offsetitem) {
+                this._offsetitem.destroy();
+                this._offsetitem = null;
             }
             super.destroy();
         }
@@ -671,7 +697,7 @@ export default class FrenchRepublicanCalendarExtension extends Extension {
         let pos = 1;
         if ('apps-menu' in Main.panel.statusArea)
             pos = 2;
-        Main.panel.addToStatusArea('frenchrepublicancalendar-menu', _indicator, pos, 'center');
+        Main.panel.addToStatusArea('french-republican-calendar-pyrignis-menu', _indicator, pos, 'center');
     }
 
     disable() {

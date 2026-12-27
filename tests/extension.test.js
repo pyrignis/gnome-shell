@@ -7,22 +7,28 @@ import { extensionDir, extensionPath, loadExtension } from './helpers/gnome-shel
 const metadata = JSON.parse(fs.readFileSync(path.join(extensionDir, 'metadata.json'), 'utf8'));
 
 test('metadata and runtime files satisfy the GNOME extension layout', () => {
+  assert.equal(metadata.uuid, 'french-republican-calendar@pyrignis.github.io');
   assert.equal(metadata.uuid, path.basename(extensionDir));
+  assert.equal(metadata.name, 'French Republican Calendar (pyrignis)');
+  assert.equal(metadata.url, 'https://github.com/pyrignis/gnome-shell');
   assert.deepEqual(metadata['shell-version'], ['45', '46', '47', '48']);
-  assert.ok(Number.isInteger(metadata.version) && metadata.version > 0);
-  assert.ok(metadata.name);
-  assert.ok(metadata.description);
-  assert.equal(metadata['gettext-domain'], 'FRC');
+  assert.equal('version' in metadata, false);
+  assert.match(metadata.description, /Jean-Christophe Dubacq/);
+  assert.equal(metadata['gettext-domain'], metadata.uuid);
 
   for (const file of [
     'extension.js',
     'stylesheet.css',
     'icon.svg',
     'COPYING',
-    'locale/fr/LC_MESSAGES/FRC.mo'
+    'NOTICE',
+    `locale/fr/LC_MESSAGES/${metadata.uuid}.mo`
   ]) {
     assert.ok(fs.existsSync(path.join(extensionDir, file)), `Missing ${file}`);
   }
+  const notice = fs.readFileSync(path.join(extensionDir, 'NOTICE'), 'utf8');
+  assert.match(notice, /Jean-Christophe Dubacq/);
+  assert.match(notice, /jcdubacq\/gnome-shell/);
 });
 
 test('extension uses the GNOME 45 module and Extension contracts', async () => {
@@ -37,7 +43,7 @@ test('extension uses the GNOME 45 module and Extension contracts', async () => {
 
   const harness = await loadExtension([2024, 8, 22]);
   assert.ok(harness.ExtensionClass.prototype instanceof harness.Extension);
-  assert.equal(harness.state.registered.metadata.GTypeName, 'FrenchRepublicanCalendar_TopMenu');
+  assert.equal(harness.state.registered.metadata.GTypeName, 'FrenchRepublicanCalendarPyrignis_TopMenu');
 });
 
 test('enable displays 1 Vendemiaire an I and disable releases GNOME resources', async () => {
@@ -45,7 +51,7 @@ test('enable displays 1 Vendemiaire an I and disable releases GNOME resources', 
   const extension = new harness.ExtensionClass();
   extension.enable();
 
-  assert.equal(harness.state.added.name, 'frenchrepublicancalendar-menu');
+  assert.equal(harness.state.added.name, 'french-republican-calendar-pyrignis-menu');
   assert.equal(harness.state.added.position, 1);
   assert.equal(harness.state.added.box, 'center');
   const indicator = harness.state.added.indicator;
@@ -55,11 +61,24 @@ test('enable displays 1 Vendemiaire an I and disable releases GNOME resources', 
   assert.equal(indicator.toplabel.markup, indicator.toptext);
   assert.equal(harness.state.timers.size, 1);
 
+  const ownedObjects = [
+    indicator.offsetlabel,
+    indicator._offsetitem,
+    indicator._morebackButton,
+    indicator._backButton,
+    indicator._offsetButton,
+    indicator._forwardButton,
+    indicator._moreforwardButton
+  ];
   extension.disable();
   assert.equal(indicator.destroyed, true);
   assert.equal(harness.state.timers.size, 0);
-  for (const button of ['_morebackButton', '_backButton', '_offsetButton', '_forwardButton', '_moreforwardButton']) {
-    assert.equal(indicator[button].signals.size, 0);
+  for (const object of ownedObjects) {
+    assert.equal(object.destroyed, true);
+    assert.equal(object.signals.size, 0);
+  }
+  for (const field of ['offsetlabel', '_offsetitem', '_morebackButton', '_backButton', '_offsetButton', '_forwardButton', '_moreforwardButton']) {
+    assert.equal(indicator[field], null);
   }
 });
 

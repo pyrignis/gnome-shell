@@ -28,13 +28,18 @@ jobs:
       - name: Install the official GNOME extension tools
         run: |
           sudo apt-get update
-          sudo apt-get install --yes gnome-shell gettext zip
+          sudo apt-get install --yes gnome-shell gettext python3-venv zip
       - name: Build and validate the GNOME extension archive
         run: ./scripts/package_extension.sh
+      - name: Run the extensions.gnome.org static analyzer
+        run: |
+          python3 -m venv /tmp/frc-shexli
+          /tmp/frc-shexli/bin/pip install --upgrade shexli
+          /tmp/frc-shexli/bin/shexli french-republican-calendar@pyrignis.github.io.zip
       - uses: actions/upload-artifact@v4
         with:
           name: french-republican-calendar-gnome
-          path: FRC@jcdubacq.dubacq.fr.zip
+          path: french-republican-calendar@pyrignis.github.io.zip
           if-no-files-found: error
 
   release:

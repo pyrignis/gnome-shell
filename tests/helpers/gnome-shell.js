@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
 export const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-export const extensionDir = path.join(rootDir, 'FRC@jcdubacq.dubacq.fr');
+export const extensionDir = path.join(rootDir, 'french-republican-calendar@pyrignis.github.io');
 export const extensionPath = path.join(extensionDir, 'extension.js');
 
 class MockActor {
