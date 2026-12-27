@@ -28,7 +28,7 @@ jobs:
       - name: Install the official GNOME extension tools
         run: |
           sudo apt-get update
-          sudo apt-get install --yes gnome-shell zip
+          sudo apt-get install --yes gnome-shell gettext zip
       - name: Build and validate the GNOME extension archive
         run: ./scripts/package_extension.sh
       - uses: actions/upload-artifact@v4

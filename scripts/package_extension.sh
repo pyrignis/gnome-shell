@@ -5,17 +5,29 @@ ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 EXTENSION_DIR="$ROOT/FRC@jcdubacq.dubacq.fr"
 UUID=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["uuid"])' "$EXTENSION_DIR/metadata.json")
 ARCHIVE="$ROOT/$UUID.zip"
+GNOME_ARCHIVE="$ROOT/$UUID.shell-extension.zip"
 STAGING=$(mktemp -d)
 trap 'rm -rf "$STAGING"' EXIT INT TERM
 
 [ "$(basename "$EXTENSION_DIR")" = "$UUID" ]
 cp -a "$EXTENSION_DIR" "$STAGING/$UUID"
-rm -rf "$STAGING/$UUID/po" "$STAGING/$UUID/screenshot.png"
-rm -f "$ARCHIVE"
+rm -rf "$STAGING/$UUID/screenshot.png"
+rm -f "$ARCHIVE" "$GNOME_ARCHIVE"
 
 if command -v gnome-extensions >/dev/null 2>&1; then
-    gnome-extensions pack --force --out-dir "$ROOT" "$STAGING/$UUID"
+    set --
+    for file in "$STAGING/$UUID"/*; do
+        [ -f "$file" ] || continue
+        name=${file##*/}
+        case "$name" in
+            extension.js|metadata.json|stylesheet.css|stylesheet-dark.css|stylesheet-light.css|prefs.js) continue ;;
+        esac
+        set -- "$@" "--extra-source=$name"
+    done
+    gnome-extensions pack --force --out-dir "$ROOT" "$@" "$STAGING/$UUID"
+    mv "$GNOME_ARCHIVE" "$ARCHIVE"
 else
+    rm -rf "$STAGING/$UUID/po"
     (cd "$STAGING/$UUID" && zip -q -r "$ARCHIVE" .)
 fi
 
