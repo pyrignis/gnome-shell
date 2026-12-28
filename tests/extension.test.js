@@ -83,6 +83,36 @@ test('enable displays 1 Vendemiaire an I and disable releases GNOME resources', 
   }
 });
 
+test('panel shows the republican date without the decorative ▾ (U+25BE) triangle', async () => {
+  const source = fs.readFileSync(extensionPath, 'utf8');
+  assert.doesNotMatch(source, /\\u25BE/, 'source must not build the ▾ triangle label');
+  assert.doesNotMatch(source, /▾/, 'source must not contain the ▾ character');
+
+  const harness = await loadExtension([2024, 8, 22]);
+  const extension = new harness.ExtensionClass();
+  extension.enable();
+  const indicator = harness.state.added.indicator;
+
+  const hbox = indicator.children.find(
+    child => child.params && child.params.style_class === 'panel-status-menu-box'
+  );
+  assert.ok(hbox, 'the panel box layout is still present');
+
+  const panelTexts = hbox.children.map(child =>
+    [child.params && child.params.text, child.markup].filter(Boolean).join(' ')
+  );
+  assert.ok(
+    panelTexts.every(text => !text.includes('▾')),
+    `no ▾ triangle label in the panel, got: ${JSON.stringify(panelTexts)}`
+  );
+
+  assert.ok(indicator.toplabel, 'the republican date label is still present');
+  assert.match(indicator.toplabel.markup, /Vendémiaire/);
+  assert.equal(indicator.toplabel.markup, indicator.toptext);
+
+  extension.disable();
+});
+
 test('the original calculation returns 18 Brumaire an VIII for 9 November 1799', async () => {
   const harness = await loadExtension([1799, 10, 9]);
   const extension = new harness.ExtensionClass();
