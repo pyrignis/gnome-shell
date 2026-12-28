@@ -1,0 +1,36 @@
+{
+  "analyzer_version": "0.2.1",
+  "findings": {
+    "EGO-L-002": {
+      "severity": "warning",
+      "max_findings": 1,
+      "max_evidence": 7,
+      "justification": "PanelMenu.Button, PopupMenu, Clutter and GObject own and recursively destroy the indicator menu, items and child actors. shexli 0.2.1 does not model that parent ownership chain; adding duplicate manual destroy() calls would be incorrect."
+    },
+    "EGO-L-003": {
+      "severity": "warning",
+      "max_findings": 1,
+      "max_evidence": 5,
+      "justification": "GObject automatically disconnects the button clicked handlers when Clutter destroys the buttons. The legacy disconnector expandos do not justify manual disconnect calls during parent-owned teardown."
+    },
+    "EGO-L-004": {
+      "severity": "warning",
+      "max_findings": 1,
+      "max_evidence": 1,
+      "justification": "The indicator removes its one-second GLib timeout from a destroy signal handler, which runs for both JavaScript-level and C-level actor teardown. shexli 0.2.1 only searches disable() and its helpers. Revisit this entry when timer ownership moves to Extension.disable()."
+    },
+    "EGO-L-005": {
+      "severity": "warning",
+      "max_findings": 1,
+      "max_evidence": 7,
+      "justification": "The referenced child objects are released with their parent actor and menu ownership chain. shexli 0.2.1 does not model that chain; manually nulling every child is not a substitute for correct parent-owned teardown."
+    },
+    "EGO-M-004": {
+      "severity": "error",
+      "max_findings": 1,
+      "max_evidence": 1,
+      "required_shell_versions": ["51"],
+      "justification": "shexli 0.2.1 metadata.py classifies every major version greater than 50 as an implausible future release. GNOME Shell 51.2 is the real-Shell-tested reference version. This exception is valid only for analyzer 0.2.1 and metadata exactly equal to [\"51\"]; revisit it when upgrading shexli."
+    }
+  }
+}
