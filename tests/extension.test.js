@@ -24,13 +24,27 @@ test('metadata and runtime files satisfy the GNOME extension layout', () => {
   for (const file of [
     'extension.js',
     'stylesheet.css',
+    'calendar-arrow-left.svg',
+    'calendar-arrow-right.svg',
+    'calendar-arrow-single-left.svg',
+    'calendar-arrow-single-right.svg',
     'icon.svg',
+    'icon.png',
     'COPYING',
     'NOTICE',
-    `locale/fr/LC_MESSAGES/${metadata.uuid}.mo`
+    'po/fr.po',
+    'po/messages.pot'
   ]) {
     assert.ok(fs.existsSync(path.join(extensionDir, file)), `Missing ${file}`);
   }
+  assert.equal(
+    fs.existsSync(path.join(extensionDir, `locale/fr/LC_MESSAGES/${metadata.uuid}.mo`)),
+    false,
+    'Compiled catalogs must be produced during packaging, not tracked in source'
+  );
+  const updateTranslations = path.join(extensionDir, '..', 'scripts', 'update_translations.sh');
+  assert.ok(fs.existsSync(updateTranslations), 'Missing translation catalog update script');
+  assert.ok(fs.statSync(updateTranslations).mode & 0o111, 'Translation update script must be executable');
   const notice = fs.readFileSync(path.join(extensionDir, 'NOTICE'), 'utf8');
   assert.match(notice, /Jean-Christophe Dubacq/);
   assert.match(notice, /jcdubacq\/gnome-shell/);
