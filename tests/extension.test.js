@@ -156,3 +156,52 @@ test('offset controls change the displayed day without replacing the calculation
   assert.equal(indicator.longdatetext, 'jour des récompenses, an I');
   extension.disable();
 });
+
+test('the popup menu mock exposes only real GNOME Shell PopupMenu APIs', async () => {
+  const source = fs.readFileSync(extensionPath, 'utf8');
+  // Static guard: the invalid call that only failed in a real GNOME Shell 51.2
+  // session must never be reintroduced (issue #4).
+  assert.doesNotMatch(
+    source,
+    /this\.menu\.set_width\s*\(/,
+    'this.menu.set_width() is not a real PopupMenu API'
+  );
+
+  const harness = await loadExtension([2024, 8, 22]);
+  const extension = new harness.ExtensionClass();
+  extension.enable();
+  const indicator = harness.state.added.indicator;
+  const menu = indicator.menu;
+
+  // PopupMenu extends PopupMenuBase extends Signals.EventEmitter (GNOME 45.0
+  // popupMenu.js L495, 51.2 L618): it is NOT a Clutter actor, so it must not
+  // expose actor methods. The old mock exposed set_width on the menu and hid
+  // the invalid this.menu.set_width() call.
+  for (const method of ['set_width', 'add_child', 'get_preferred_height']) {
+    assert.equal(
+      typeof menu[method],
+      'undefined',
+      `PopupMenu must not expose the actor method ${method}`
+    );
+  }
+  assert.equal(menu.clutter_text, undefined, 'PopupMenu must not expose clutter_text');
+  assert.throws(() => menu.set_width(240), TypeError);
+
+  // addMenuItem rejects non-menu-item arguments like the real API
+  // (45.0 popupMenu.js L772, 51.2 L920).
+  assert.throws(() => menu.addMenuItem({}), TypeError);
+
+  // The menu width is set through menu.actor (a BoxPointer, i.e. a St.Widget
+  // with set_width), which is the real API used by extension.js.
+  assert.ok(menu.actor, 'PopupMenu exposes an actor');
+  assert.equal(typeof menu.actor.set_width, 'function');
+  assert.equal(menu.actor.width, 240, 'enable() sizes the menu through menu.actor.set_width()');
+
+  // Destroying the panel button destroys the menu and its actor, mirroring
+  // PanelMenuButton._onDestroy (45.0 panelMenu.js L194-199, 51.2 L197-201)
+  // and PopupMenuBase.destroy (45.0 popupMenu.js L813-821, 51.2 L1012-1020).
+  extension.disable();
+  assert.equal(indicator.destroyed, true);
+  assert.equal(menu.destroyed, true);
+  assert.equal(menu.actor.destroyed, true);
+});
