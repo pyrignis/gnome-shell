@@ -11,13 +11,16 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: npm run check
-      - run: npm test
+      - name: Run the unit tests
+        timeout-minutes: 5
+        run: npm test
       - name: Validate the Wayland smoke test script
         run: |
           sh -n scripts/smoke_test_wayland.sh
