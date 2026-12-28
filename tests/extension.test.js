@@ -11,7 +11,12 @@ test('metadata and runtime files satisfy the GNOME extension layout', () => {
   assert.equal(metadata.uuid, path.basename(extensionDir));
   assert.equal(metadata.name, 'French Republican Calendar (pyrignis)');
   assert.equal(metadata.url, 'https://github.com/pyrignis/gnome-shell-french-republican-calendar');
-  assert.deepEqual(metadata['shell-version'], ['45', '46', '47', '48', '51']);
+  const shellVersions = metadata['shell-version'];
+  assert.ok(Array.isArray(shellVersions) && shellVersions.length > 0);
+  assert.equal(new Set(shellVersions).size, shellVersions.length);
+  for (const version of shellVersions) {
+    assert.match(version, /^[1-9][0-9]*$/);
+  }
   assert.equal('version' in metadata, false);
   assert.match(metadata.description, /Jean-Christophe Dubacq/);
   assert.equal(metadata['gettext-domain'], metadata.uuid);

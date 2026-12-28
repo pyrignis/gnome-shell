@@ -18,23 +18,37 @@ The extension uses the independent identity `french-republican-calendar@pyrignis
 
    After installation, compare the installed code with the tested commit and confirm that the extension is enabled and `ACTIVE`. Check the panel label, the menu, date navigation, lock/unlock, and disable/re-enable. Clearly identify any experimental version and keep its restoration plan.
 
-2. Keep `shell-version` limited to stable GNOME releases actually tested. Add newer versions only after testing them.
+2. Keep `shell-version` limited to stable GNOME releases actually tested. Add newer versions only after testing them. At present only `51` is declared because GNOME Shell 51.2 is the validated reference; using GNOME 45+ APIs does not establish that versions 45–50 were tested.
 
 3. Run all checks:
 
    ```sh
    npm run check
    npm test
+   python3 -m unittest tests/test_shexli_gate.py
    ./scripts/package_extension.sh
    ```
 
-4. Run the same static analyzer used by extensions.gnome.org reviewers, with [uv](https://docs.astral.sh/uv/) installed:
+4. Run the same static analyzer used by extensions.gnome.org reviewers, with [uv](https://docs.astral.sh/uv/) installed, then apply the reviewed CI gate:
 
    ```sh
-   uvx --from shexli shexli french-republican-calendar@pyrignis.github.io.zip
+   uvx --from shexli==0.2.1 shexli --format json french-republican-calendar@pyrignis.github.io.zip > /tmp/frc-shexli-report.json &&
+   python3 scripts/shexli_gate.py /tmp/frc-shexli-report.json french-republican-calendar@pyrignis.github.io/metadata.json \
+     --analyzer-version 0.2.1 --analyzer-exit-code 0
    ```
 
-   Review every finding. Document any false positive when resubmitting.
+   The `&&` ensures that the analyzer invocation succeeded before passing exit code 0 to the gate. shexli 0.2.1 itself returns 0 after a completed analysis even when findings include errors, so its raw exit status is not a CI result. Review every finding and document any false positive when resubmitting.
+
+   `scripts/shexli_baseline.json` records the current exceptions and their justifications:
+
+   | Rule | Current justification |
+   |---|---|
+   | `EGO-L-002`, `EGO-L-005` | The analyzer does not model the `PanelMenu.Button` → `PopupMenu` → Clutter/GObject ownership chain that destroys child actors and releases references. Do not add duplicate manual destruction to satisfy the heuristic. |
+   | `EGO-L-003` | GObject automatically disconnects button handlers when their actors are destroyed. |
+   | `EGO-L-004` | The indicator's `destroy` signal handler removes its GLib timeout on both JavaScript-level and C-level teardown; the analyzer only searches `disable()` and helpers. Revisit this entry when timer ownership changes. |
+   | `EGO-M-004` | shexli 0.2.1 treats every major version greater than 50 as future. The narrow exception applies only to analyzer 0.2.1 and `shell-version` exactly `["51"]`, the real-Shell-tested reference. |
+
+   The gate rejects unknown rules, additional findings or evidence, severity changes, analyzer version changes, invalid reports and every error other than the narrow `EGO-M-004` exception. A baseline entry is not a claim that its finding is fixed; remove stale entries when the underlying code is corrected.
 
 5. Confirm that the archive contains `NOTICE` and `COPYING`, including attribution to Jean-Christophe Dubacq, and does not contain `po/`, screenshots, build scripts or other unnecessary files.
 
