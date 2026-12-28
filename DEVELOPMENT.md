@@ -1,22 +1,108 @@
 # Development
 
+## Prerequisites
+
+### Node.js and npm
+
+[Node.js 22](https://nodejs.org/) (with npm) is required for the JavaScript checks. This is the exact major version used by CI (see `node-version: 22` in [.github/workflows/ci.yml](.github/workflows/ci.yml)).
+
+- `npm run check` validates the JavaScript syntax with `node --check`.
+- `npm test` loads the real `extension.js` with mocked GNOME Shell 45+ APIs. It checks the extension lifecycle, the original calendar calculations, historical dates, offset controls, metadata, and required runtime files.
+
+### uv
+
+[uv](https://docs.astral.sh/uv/) is required for packaging and static analysis:
+
+- `./scripts/package_extension.sh` uses `uv run --no-project python3` to read `metadata.json` and to run `scripts/validate_archive.py`.
+- Shexli (the extensions.gnome.org static analyzer) is run with `uvx --from shexli shexli <archive>.zip`.
+
+### GNOME tools, Gettext, and zip
+
+The packaging script uses the official GNOME Shell tools when available, and falls back to `zip` otherwise. CI installs them on Ubuntu 24.04 with:
+
+```sh
+sudo apt-get install --yes gnome-shell gettext zip
+```
+
+- `gnome-shell` provides the `gnome-extensions` command (used by `gnome-extensions pack`).
+- `gettext` provides `xgettext`, `msgmerge`, and `msgfmt` for translation catalogs.
+- `zip` is the fallback archiver when `gnome-extensions` is not available.
+
+On Fedora, the equivalent packages are `gnome-shell`, `gettext`, and `zip`.
+
 ## Tests and packaging
 
-- `npm run check` validates the JavaScript syntax.
-- `npm test` loads the real `extension.js` with mocked GNOME Shell 45+ APIs. It checks the extension lifecycle, the original calendar calculations, historical dates, offset controls, metadata, and required runtime files.
-- `./scripts/package_extension.sh` creates `french-republican-calendar@pyrignis.github.io.zip`. It uses the official `gnome-extensions pack` tool when available and validates the archive contents.
+```sh
+npm run check        # JavaScript syntax check
+npm test             # Unit tests with mocked GNOME Shell APIs
+./scripts/package_extension.sh   # Build and validate the .zip archive
+```
+
+`./scripts/package_extension.sh` creates `french-republican-calendar@pyrignis.github.io.zip`. It uses the official `gnome-extensions pack` tool when available and validates the archive contents with `scripts/validate_archive.py`.
 
 GitHub Actions runs the tests on every push and pull request. The package job installs the official GNOME Shell tools, builds the extension archive, runs Shexli, and uploads it as the `french-republican-calendar-gnome` artifact. Pushing a tag named `v*` also attaches the archive to a GitHub release.
 
+## Real Shell tests on Wayland
+
+- Distinguish static checks, mocked tests (`npm test`) and validation in a real GNOME Shell.
+- **Use a new nested GNOME Shell with `--devkit` first.** Do not ask for a logout/login for routine tests or to reload the host shell.
+- The GJS guide explains that the JavaScript engine cannot unload ESM code: start a **new GNOME Shell process** after code changes. `gnome-extensions disable` followed by `enable` changes the extension lifecycle but does not guarantee that the module or its metadata is reloaded. Start a fresh test process after each change instead of repeating only disable/enable. This workflow is derived from the guide and has not been tested on the reference machine.
+- The following command is documented for GNOME 49 and later, but **has not been tested on the reference machine**:
+
+  ```sh
+  dbus-run-session gnome-shell --devkit --wayland
+  ```
+
+  Installing or running the development kit requires separate approval. Validate the `mutter-devkit` prerequisite on the machine before use. The command creates a new D-Bus session, but the guide warns that the nested shell is **not fully isolated**: check its effects on the host profile and installed extensions before installing or enabling anything. Running it from a terminal does not reload the host shell.
+- Do not use D-Bus `ReloadExtension` (which returns `NOT_SUPPORTED` in GNOME Shell 51.2), `Eval` or Looking Glass to clear the ESM cache, `Meta.restart` or Alt+F2 `r` on Wayland, or import/cache/evaluation hacks. The older `--nested` and Xephyr approaches are not validated for GNOME Shell 51.2.
+- `gnome-shell-test-tool --headless --extension <package> <AUTOMATION_SCRIPT>` is a secondary option for an automated test in a new process, not an interactive reload. It has not been tested here. An automation script is mandatory; the tool uses a temporary XDG directory and a keyfile GSettings backend, but mocked services may be required.
+- For strict host-profile isolation, prefer a validated MDK/Toolbx procedure or the temporary environment provided by `gnome-shell-test-tool`. No Toolbx command for Fedora 51.2 has been validated.
+- Only consider a host logout/login when the maintainer explicitly requests a test that must target the host shell, after saving work and obtaining explicit approval. This is not the routine workflow.
+
+Sources:
+
+- [GJS debugging guide](https://gjs.guide/extensions/development/debugging.html) and [GJS testing guide](https://gjs.guide/extensions/development/creating.html#testing-the-extension).
+- [GNOME 50 restart changes](https://gjs.guide/extensions/upgrading/gnome-shell-50.html#restart).
+- [GNOME Shell 51.2 extension loading and cache](https://github.com/GNOME/gnome-shell/blob/51.2/js/ui/extensionSystem.js#L389-L517).
+- [`Eval` guard](https://github.com/GNOME/gnome-shell/blob/51.2/js/ui/shellDBus.js#L72-L92) and [`ReloadExtension` implementation](https://github.com/GNOME/gnome-shell/blob/51.2/js/ui/shellDBus.js#L492-L496).
+- [`gnome-shell-test-tool` options](https://github.com/GNOME/gnome-shell/blob/51.2/src/gnome-shell-test-tool.in#L228-L258).
+
 ## Local installation for testing
 
-Download the archive produced by GitHub Actions or a release, then run:
+Build the archive with `./scripts/package_extension.sh` or download the archive produced by GitHub Actions or a release. Installation and enabling change extension state and require the appropriate approval. Run the following commands **only in the approved test environment described above**, not as a host-shell reload procedure:
 
 ```sh
 gnome-extensions install french-republican-calendar@pyrignis.github.io.zip
 gnome-extensions enable french-republican-calendar@pyrignis.github.io
 ```
 
-Restart GNOME Shell after installation. On Wayland, log out and log back in if the extension is not detected immediately.
+Before using `--force`, back up the currently installed version outside `~/.local/share/gnome-shell/extensions/` and keep a restoration plan. After installation:
+
+- compare the installed code with the commit being tested;
+- use `gnome-extensions info french-republican-calendar@pyrignis.github.io` to confirm that the extension is enabled and `ACTIVE`;
+- visually check the panel label, menu opening, date navigation, disable/re-enable and lock/unlock when relevant;
+- clearly identify any experimental version and keep its restoration plan.
 
 See [PUBLISHING.md](PUBLISHING.md) for the extensions.gnome.org submission procedure.
+
+## AppImage troubleshooting
+
+### `LD_LIBRARY_PATH` breaking host GNOME commands
+
+When the Vibe Desktop AppImage (or any AppImage) is run, it can export an `LD_LIBRARY_PATH` (and `PYTHONPATH`) pointing to its bundled libraries. If a terminal inherits these variables, host GNOME commands may fail with errors such as:
+
+```
+version 'CXXABI_1.3.15' not found
+```
+
+To run GNOME commands from such a terminal, strip the leaked variables with `env -u`:
+
+```sh
+# Check extension status
+env -u LD_LIBRARY_PATH -u PYTHONPATH gnome-extensions info french-republican-calendar@pyrignis.github.io
+
+# Build the package
+env -u LD_LIBRARY_PATH -u PYTHONPATH ./scripts/package_extension.sh
+```
+
+The same pattern applies to any other host command that fails with a library version error after running an AppImage.
