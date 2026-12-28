@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -35,6 +39,10 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      - name: Install Gettext for catalog compilation
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes gettext
       - uses: astral-sh/setup-uv@v6
       - name: Build and validate the GNOME extension archive
         run: ./scripts/package_extension.sh --zip-only
