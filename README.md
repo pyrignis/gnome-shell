@@ -2,7 +2,7 @@
 
 This is an independent fork of **French Republican Calendar** by **Jean-Christophe Dubacq**, updated for GNOME Shell 45 and later. The original astronomical calculation method is retained.
 
-- Fork and issue tracker: https://github.com/pyrignis/gnome-shell
+- Fork and issue tracker: https://github.com/pyrignis/gnome-shell-french-republican-calendar
 - Original source: https://github.com/jcdubacq/gnome-shell
 - Original extension: https://extensions.gnome.org/extension/874/french-republican-calendar/
 - UUID: `french-republican-calendar@pyrignis.github.io`
