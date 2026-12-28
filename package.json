@@ -1,0 +1,10 @@
+{
+  "name": "french-republican-calendar-gnome-extension",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "node --check french-republican-calendar@pyrignis.github.io/extension.js",
+    "test": "node --experimental-vm-modules --test tests/*.test.js",
+    "package": "./scripts/package_extension.sh"
+  }
+}
