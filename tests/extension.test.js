@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { extensionDir, extensionPath, loadExtension } from './helpers/gnome-shell.js';
+import { extensionDir, extensionPath, loadExtension, shellDestroyActor } from './helpers/gnome-shell.js';
 
 const metadata = JSON.parse(fs.readFileSync(path.join(extensionDir, 'metadata.json'), 'utf8'));
 
@@ -71,15 +71,16 @@ test('enable displays 1 Vendemiaire an I and disable releases GNOME resources', 
     indicator._forwardButton,
     indicator._moreforwardButton
   ];
+  const timeoutId = [...harness.state.timers.keys()][0];
   extension.disable();
   assert.equal(indicator.destroyed, true);
+  assert.equal(indicator.signals.size, 0);
   assert.equal(harness.state.timers.size, 0);
+  assert.deepEqual(harness.state.removedTimers, [timeoutId]);
   for (const object of ownedObjects) {
     assert.equal(object.destroyed, true);
+    assert.equal(object.destroyCount, 1, 'duplicate destroy() call in the parent ownership chain');
     assert.equal(object.signals.size, 0);
-  }
-  for (const field of ['offsetlabel', '_offsetitem', '_morebackButton', '_backButton', '_offsetButton', '_forwardButton', '_moreforwardButton']) {
-    assert.equal(indicator[field], null);
   }
 });
 
@@ -134,7 +135,21 @@ test('a modern equinox produces finite date, Julian day and ISO labels', async (
   assert.equal(indicator.toptext, '1<sup>er</sup> Vendémiaire, year 233');
   assert.equal(indicator.juliantext, '<b>Julian day</b> 2460575');
   assert.equal(indicator.isotext, '<b>ISO-8601 date</b> 2024-09-22');
-  assert.doesNotMatch(JSON.stringify(indicator), /NaN/);
+  // PanelMenu.Button and PopupMenu.sourceActor form a circular graph in the
+  // real GNOME API too. Check displayed values instead of serializing the
+  // whole indicator.
+  const displayedLabels = [
+    indicator.toptext,
+    indicator.longdatetext,
+    indicator.longdatebtext,
+    indicator.juliantext,
+    indicator.isotext,
+    indicator.offsettext
+  ];
+  for (const label of displayedLabels) {
+    assert.equal(typeof label, 'string');
+    assert.doesNotMatch(label, /NaN/);
+  }
   extension.disable();
 });
 
@@ -155,4 +170,84 @@ test('offset controls change the displayed day without replacing the calculation
   assert.equal(indicator.offsetval, 0);
   assert.equal(indicator.longdatetext, 'jour des récompenses, an I');
   extension.disable();
+});
+
+test('the popup menu mock exposes only real GNOME Shell PopupMenu APIs', async () => {
+  const source = fs.readFileSync(extensionPath, 'utf8');
+  // Static guard: the invalid call that only failed in a real GNOME Shell 51.2
+  // session must never be reintroduced (issue #4).
+  assert.doesNotMatch(
+    source,
+    /this\.menu\.set_width\s*\(/,
+    'this.menu.set_width() is not a real PopupMenu API'
+  );
+
+  const harness = await loadExtension([2024, 8, 22]);
+  const extension = new harness.ExtensionClass();
+  extension.enable();
+  const indicator = harness.state.added.indicator;
+  const menu = indicator.menu;
+
+  // PopupMenu extends PopupMenuBase extends Signals.EventEmitter (GNOME 45.0
+  // popupMenu.js L495, 51.2 L618): it is NOT a Clutter actor, so it must not
+  // expose actor methods. The old mock exposed set_width on the menu and hid
+  // the invalid this.menu.set_width() call.
+  for (const method of ['set_width', 'add_child', 'get_preferred_height']) {
+    assert.equal(
+      typeof menu[method],
+      'undefined',
+      `PopupMenu must not expose the actor method ${method}`
+    );
+  }
+  assert.equal(menu.clutter_text, undefined, 'PopupMenu must not expose clutter_text');
+  assert.throws(() => menu.set_width(240), TypeError);
+
+  // addMenuItem rejects non-menu-item arguments like the real API
+  // (45.0 popupMenu.js L772, 51.2 L920).
+  assert.throws(() => menu.addMenuItem({}), TypeError);
+
+  // The menu width is set through menu.actor (a BoxPointer, i.e. a St.Widget
+  // with set_width), which is the real API used by extension.js.
+  assert.ok(menu.actor, 'PopupMenu exposes an actor');
+  assert.equal(typeof menu.actor.set_width, 'function');
+  assert.equal(menu.actor.width, 240, 'enable() sizes the menu through menu.actor.set_width()');
+
+  // Destroying the panel button destroys the menu and its actor, mirroring
+  // PanelMenuButton._onDestroy (45.0 panelMenu.js L194-199, 51.2 L197-201)
+  // and PopupMenuBase.destroy (45.0 popupMenu.js L813-821, 51.2 L1012-1020).
+  extension.disable();
+  assert.equal(indicator.destroyed, true);
+  assert.equal(menu.destroyed, true);
+  assert.equal(menu.actor.destroyed, true);
+});
+
+test('C-level teardown releases the timer through the destroy signal', async () => {
+  const source = fs.readFileSync(extensionPath, 'utf8');
+  assert.doesNotMatch(
+    source,
+    /^\s*destroy\s*\(\s*\)\s*\{/m,
+    'the indicator must not override destroy() and duplicate parent-owned teardown'
+  );
+
+  const harness = await loadExtension([2024, 8, 22]);
+  const extension = new harness.ExtensionClass();
+  extension.enable();
+  const indicator = harness.state.added.indicator;
+  const timeoutId = [...harness.state.timers.keys()][0];
+
+  // Synthetic robustness probe: bypass any JavaScript destroy() override.
+  // This does not assert that screen lock destroys panel actors.
+  shellDestroyActor(indicator);
+  shellDestroyActor(indicator);
+  assert.equal(indicator.destroyed, true);
+  assert.equal(indicator.menu.destroyed, true);
+  assert.equal(harness.state.timers.size, 0);
+  assert.deepEqual(harness.state.removedTimers, [timeoutId]);
+
+  extension.disable();
+  assert.deepEqual(
+    harness.state.removedTimers,
+    [timeoutId],
+    'repeated teardown must not remove the same GLib source twice'
+  );
 });
