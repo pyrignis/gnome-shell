@@ -4,7 +4,7 @@ The extension uses the independent identity `french-republican-calendar@pyrignis
 
 ## Before submitting
 
-1. Install the archive locally and test it in a real GNOME Shell session:
+1. Build and install the archive locally, then test it in a real GNOME Shell session by following [DEVELOPMENT.md](DEVELOPMENT.md#real-shell-tests-on-wayland) and its [local installation instructions](DEVELOPMENT.md#local-installation-for-testing):
 
    ```sh
    ./scripts/package_extension.sh
@@ -12,7 +12,11 @@ The extension uses the independent identity `french-republican-calendar@pyrignis
    gnome-extensions enable french-republican-calendar@pyrignis.github.io
    ```
 
-   Restart GNOME Shell, then check the panel label, the menu, date navigation, lock/unlock, disable and re-enable. On Wayland, log out and back in after installation.
+   Run these commands only in the approved test environment. Before `--force`, back up the currently installed version outside `~/.local/share/gnome-shell/extensions/` and keep a restoration plan. Do not treat disable/enable as an ESM module reload.
+
+   On Wayland, start a new nested process with `dbus-run-session gnome-shell --devkit --wayland` first, after approval and validation of `mutter-devkit` and isolation. This procedure has not been tested on the reference machine and the nested shell is not fully isolated. Do not routinely log out and back in; only consider it for an explicitly requested host-shell test, after saving work and obtaining approval.
+
+   After installation, compare the installed code with the tested commit and confirm that the extension is enabled and `ACTIVE`. Check the panel label, the menu, date navigation, lock/unlock, and disable/re-enable. Clearly identify any experimental version and keep its restoration plan.
 
 2. Keep `shell-version` limited to stable GNOME releases actually tested. Add newer versions only after testing them.
 

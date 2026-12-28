@@ -42,50 +42,52 @@ npm test             # Unit tests with mocked GNOME Shell APIs
 
 GitHub Actions runs the tests on every push and pull request. The package job installs the official GNOME Shell tools, builds the extension archive, runs Shexli, and uploads it as the `french-republican-calendar-gnome` artifact. Pushing a tag named `v*` also attaches the archive to a GitHub release.
 
+## Real Shell tests on Wayland
+
+- Distinguish static checks, mocked tests (`npm test`) and validation in a real GNOME Shell.
+- **Use a new nested GNOME Shell with `--devkit` first.** Do not ask for a logout/login for routine tests or to reload the host shell.
+- The GJS guide explains that the JavaScript engine cannot unload ESM code: start a **new GNOME Shell process** after code changes. `gnome-extensions disable` followed by `enable` changes the extension lifecycle but does not guarantee that the module or its metadata is reloaded. Start a fresh test process after each change instead of repeating only disable/enable. This workflow is derived from the guide and has not been tested on the reference machine.
+- The following command is documented for GNOME 49 and later, but **has not been tested on the reference machine**:
+
+  ```sh
+  dbus-run-session gnome-shell --devkit --wayland
+  ```
+
+  Installing or running the development kit requires separate approval. Validate the `mutter-devkit` prerequisite on the machine before use. The command creates a new D-Bus session, but the guide warns that the nested shell is **not fully isolated**: check its effects on the host profile and installed extensions before installing or enabling anything. Running it from a terminal does not reload the host shell.
+- Do not use D-Bus `ReloadExtension` (which returns `NOT_SUPPORTED` in GNOME Shell 51.2), `Eval` or Looking Glass to clear the ESM cache, `Meta.restart` or Alt+F2 `r` on Wayland, or import/cache/evaluation hacks. The older `--nested` and Xephyr approaches are not validated for GNOME Shell 51.2.
+- `gnome-shell-test-tool --headless --extension <package> <AUTOMATION_SCRIPT>` is a secondary option for an automated test in a new process, not an interactive reload. It has not been tested here. An automation script is mandatory; the tool uses a temporary XDG directory and a keyfile GSettings backend, but mocked services may be required.
+- For strict host-profile isolation, prefer a validated MDK/Toolbx procedure or the temporary environment provided by `gnome-shell-test-tool`. No Toolbx command for Fedora 51.2 has been validated.
+- Only consider a host logout/login when the maintainer explicitly requests a test that must target the host shell, after saving work and obtaining explicit approval. This is not the routine workflow.
+
+Sources:
+
+- [GJS debugging guide](https://gjs.guide/extensions/development/debugging.html) and [GJS testing guide](https://gjs.guide/extensions/development/creating.html#testing-the-extension).
+- [GNOME 50 restart changes](https://gjs.guide/extensions/upgrading/gnome-shell-50.html#restart).
+- [GNOME Shell 51.2 extension loading and cache](https://github.com/GNOME/gnome-shell/blob/51.2/js/ui/extensionSystem.js#L389-L517).
+- [`Eval` guard](https://github.com/GNOME/gnome-shell/blob/51.2/js/ui/shellDBus.js#L72-L92) and [`ReloadExtension` implementation](https://github.com/GNOME/gnome-shell/blob/51.2/js/ui/shellDBus.js#L492-L496).
+- [`gnome-shell-test-tool` options](https://github.com/GNOME/gnome-shell/blob/51.2/src/gnome-shell-test-tool.in#L228-L258).
+
 ## Local installation for testing
 
-Download the archive produced by GitHub Actions or a release, then run:
+Build the archive with `./scripts/package_extension.sh` or download the archive produced by GitHub Actions or a release. Installation and enabling change extension state and require the appropriate approval. Run the following commands **only in the approved test environment described above**, not as a host-shell reload procedure:
 
 ```sh
 gnome-extensions install french-republican-calendar@pyrignis.github.io.zip
 gnome-extensions enable french-republican-calendar@pyrignis.github.io
 ```
 
-For changes to take effect in the host Shell on Wayland, log out and log back in after installation or code changes (see [Wayland troubleshooting](#wayland-troubleshooting) below).
+Before using `--force`, back up the currently installed version outside `~/.local/share/gnome-shell/extensions/` and keep a restoration plan. After installation:
+
+- compare the installed code with the commit being tested;
+- use `gnome-extensions info french-republican-calendar@pyrignis.github.io` to confirm that the extension is enabled and `ACTIVE`;
+- visually check the panel label, menu opening, date navigation, disable/re-enable and lock/unlock when relevant;
+- clearly identify any experimental version and keep its restoration plan.
 
 See [PUBLISHING.md](PUBLISHING.md) for the extensions.gnome.org submission procedure.
 
-## Wayland troubleshooting
+## AppImage troubleshooting
 
-### Why changes do not take effect after disable/enable
-
-On Wayland, `gnome-extensions disable` followed by `gnome-extensions enable` does **not** reload the extension's ES modules. Once loaded, ES modules are cached by the GJS engine, and a disable/enable cycle does not clear this cache. Your code changes will not appear until the GNOME Shell process is fully restarted.
-
-The following common workarounds **do not work** on Wayland:
-
-- **D-Bus `ReloadExtension`**: Deprecated and returns `NOT_SUPPORTED` ("ReloadExtension is deprecated and does not work"). See `js/ui/extensionSystem.js` and `js/ui/shellDBus.js` in the [gnome-shell source](https://github.com/GNOME/gnome-shell).
-- **`Eval` / Looking Glass**: Does not clear the ESM module cache. It must not be used as a reload hack.
-- **`Meta.restart` / Alt+F2 `r`**: Not supported as an extension reload method on Wayland sessions.
-
-For the current host Shell process, logging out and back in is the reliable fallback. A new nested test process is described below.
-
-### Conditional lead: nested development session (not tested)
-
-The [gjs.guide](https://gjs.guide/extensions/development/creating.html#testing-the-extension) documents a nested GNOME Shell session for development on GNOME 49+:
-
-```sh
-dbus-run-session gnome-shell --devkit --wayland
-```
-
-This is presented here as a **conditional lead only**, not as a tested solution:
-
-- It requires the `mutter-devkit` package, which is **not installed** on the reference Fedora workstation used for this project.
-- The gjs.guide warns that the nested instance is **not fully isolated** from the host session.
-- It has **not been tested** with this extension. Validate prerequisites and obtain maintainer approval before relying on it.
-
-References: [gjs.guide debugging](https://gjs.guide/extensions/development/debugging.html), [gjs.guide creating/testing](https://gjs.guide/extensions/development/creating.html#testing-the-extension), [gnome-shell `extensionSystem.js`](https://github.com/GNOME/gnome-shell/blob/51.2/js/ui/extensionSystem.js), [gnome-shell `shellDBus.js`](https://github.com/GNOME/gnome-shell/blob/51.2/js/ui/shellDBus.js).
-
-### AppImage `LD_LIBRARY_PATH` breaking host GNOME commands
+### `LD_LIBRARY_PATH` breaking host GNOME commands
 
 When the Vibe Desktop AppImage (or any AppImage) is run, it can export an `LD_LIBRARY_PATH` (and `PYTHONPATH`) pointing to its bundled libraries. If a terminal inherits these variables, host GNOME commands may fail with errors such as:
 
