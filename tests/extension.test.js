@@ -134,7 +134,21 @@ test('a modern equinox produces finite date, Julian day and ISO labels', async (
   assert.equal(indicator.toptext, '1<sup>er</sup> Vendémiaire, year 233');
   assert.equal(indicator.juliantext, '<b>Julian day</b> 2460575');
   assert.equal(indicator.isotext, '<b>ISO-8601 date</b> 2024-09-22');
-  assert.doesNotMatch(JSON.stringify(indicator), /NaN/);
+  // PanelMenu.Button and PopupMenu.sourceActor form a circular graph in the
+  // real GNOME API too. Check displayed values instead of serializing the
+  // whole indicator.
+  const displayedLabels = [
+    indicator.toptext,
+    indicator.longdatetext,
+    indicator.longdatebtext,
+    indicator.juliantext,
+    indicator.isotext,
+    indicator.offsettext
+  ];
+  for (const label of displayedLabels) {
+    assert.equal(typeof label, 'string');
+    assert.doesNotMatch(label, /NaN/);
+  }
   extension.disable();
 });
 
