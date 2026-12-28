@@ -45,9 +45,14 @@ jobs:
       - name: Run the extensions.gnome.org static analyzer gate
         run: |
           set +e
-          uvx --from shexli==0.2.1 shexli --format json french-republican-calendar@pyrignis.github.io.zip > shexli-report.json 2>&1
+          uvx --from shexli==0.2.1 shexli --format json french-republican-calendar@pyrignis.github.io.zip > shexli-report.json 2> shexli-stderr.txt
           analyzer_rc=$?
           set -e
+          cat shexli-stderr.txt
+          if [ "$analyzer_rc" -ne 0 ]; then
+            cat shexli-report.json
+            exit "$analyzer_rc"
+          fi
           python3 scripts/shexli_gate.py shexli-report.json french-republican-calendar@pyrignis.github.io/metadata.json \
             --analyzer-version 0.2.1 \
             --analyzer-exit-code "$analyzer_rc"
