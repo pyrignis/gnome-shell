@@ -35,8 +35,7 @@ def report(findings):
 def current_findings():
     return [
         finding("EGO-L-002", evidence_count=7),
-        finding("EGO-L-003", evidence_count=5),
-        finding("EGO-L-004"),
+        finding("EGO-L-003", evidence_count=6),
         finding("EGO-L-005", evidence_count=7),
         finding("EGO-M-004", severity="error"),
     ]
@@ -66,11 +65,14 @@ class ShexliGateTest(unittest.TestCase):
     def test_unknown_rule_is_rejected(self):
         self.assert_rejected([finding("EGO-X-999")])
 
+    def test_removed_timer_finding_is_rejected(self):
+        self.assert_rejected([finding("EGO-L-004")])
+
     def test_non_allowlisted_error_is_rejected(self):
         self.assert_rejected([finding("EGO-L-002", severity="error", evidence_count=7)])
 
     def test_new_evidence_under_known_rule_is_rejected(self):
-        self.assert_rejected([finding("EGO-L-004", evidence_count=2)])
+        self.assert_rejected([finding("EGO-L-003", evidence_count=7)])
 
     def test_duplicate_findings_are_rejected(self):
         self.assert_rejected([

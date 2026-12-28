@@ -10,14 +10,8 @@
     "EGO-L-003": {
       "severity": "warning",
       "max_findings": 1,
-      "max_evidence": 5,
-      "justification": "GObject automatically disconnects the button clicked handlers when Clutter destroys the buttons. The legacy disconnector expandos do not justify manual disconnect calls during parent-owned teardown."
-    },
-    "EGO-L-004": {
-      "severity": "warning",
-      "max_findings": 1,
-      "max_evidence": 1,
-      "justification": "The indicator removes its one-second GLib timeout from a destroy signal handler, which runs for both JavaScript-level and C-level actor teardown. shexli 0.2.1 only searches disable() and its helpers. Revisit this entry when timer ownership moves to Extension.disable()."
+      "max_evidence": 6,
+      "justification": "GObject automatically disconnects the five button clicked handlers and the Extension's indicator destroy handler when Clutter destroys the actors. The destroy handler only clears the Extension-owned timeout; the legacy disconnector expandos do not justify manual disconnect calls during parent-owned teardown."
     },
     "EGO-L-005": {
       "severity": "warning",

@@ -460,7 +460,6 @@ const FrenchRepublicanCalendarTopMenu = GObject.registerClass(
             this.offsetval = 0;
             this.offsetsign = 1;
             this.offsettext = '';
-            this.timeout = null;
             this.toptext="French Republican Calendar";
             let hbox = new St.BoxLayout({ style_class: 'panel-status-menu-box' });
             this.toplabel = new St.Label({ text: this.toptext,
@@ -524,15 +523,6 @@ const FrenchRepublicanCalendarTopMenu = GObject.registerClass(
                 this.menu.actor.set_width(naturalSize);
             }
 
-            // Child actors, menu items and signals belong to the parent
-            // teardown chain. Only the GLib timeout needs explicit cleanup.
-            this.connect('destroy', () => {
-                if (this.timeout) {
-                    GLib.source_remove(this.timeout);
-                    this.timeout = null;
-                }
-            });
-            this.timeout = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 1, this.update.bind(this));
             this.update();
         }
         changeOffset(value,relative) {
@@ -561,7 +551,6 @@ const FrenchRepublicanCalendarTopMenu = GObject.registerClass(
                     this[upd[i]+'label'].clutter_text.set_markup(this[upd[i]+'text']);
                 }
             }
-            return true;
         }
         _setDate() {
             var jrr, jrrr, hour, min, sec, decade, date, longdate, longdateb;
@@ -655,17 +644,61 @@ function _romanNumeral(n) {
 }
 
 let _indicator = null;
+let _timeout = null;
+
+function _clearTimeout() {
+    if (_timeout !== null) {
+        GLib.source_remove(_timeout);
+        _timeout = null;
+    }
+}
+
+function _scheduleNextMidnight() {
+    const now = GLib.DateTime.new_now_local();
+    const tomorrow = now.add_days(1);
+    // A timezone transition can make local midnight nonexistent. GLib usually
+    // normalizes it; if new_local() returns null, use the same local time
+    // tomorrow rather than failing enable().
+    const nextMidnight = GLib.DateTime.new_local(
+        tomorrow.get_year(),
+        tomorrow.get_month(),
+        tomorrow.get_day_of_month(),
+        0, 0, 0
+    ) ?? tomorrow;
+
+    // DateTime.difference() returns microseconds, but timeout_add() expects
+    // milliseconds. Round up so the callback cannot run before the date changes.
+    const delay = Math.max(1, Math.ceil(nextMidnight.difference(now) / 1000));
+    _timeout = GLib.timeout_add(GLib.PRIORITY_DEFAULT, delay, () => {
+        _timeout = null;
+        const indicator = _indicator;
+        if (indicator === null)
+            return GLib.SOURCE_REMOVE;
+
+        indicator.update();
+        if (_indicator === indicator)
+            _scheduleNextMidnight();
+        return GLib.SOURCE_REMOVE;
+    });
+}
 
 export default class FrenchRepublicanCalendarExtension extends Extension {
     enable() {
-        _indicator = new FrenchRepublicanCalendarTopMenu();
+        const indicator = new FrenchRepublicanCalendarTopMenu();
+        _indicator = indicator;
+        indicator.connect('destroy', () => {
+            if (_indicator === indicator)
+                _clearTimeout();
+        });
         let pos = 1;
         if ('apps-menu' in Main.panel.statusArea)
             pos = 2;
-        Main.panel.addToStatusArea('french-republican-calendar-pyrignis-menu', _indicator, pos, 'center');
+        Main.panel.addToStatusArea('french-republican-calendar-pyrignis-menu', indicator, pos, 'center');
+        _scheduleNextMidnight();
     }
 
     disable() {
+        _clearTimeout();
         if (_indicator) {
             _indicator.destroy();
             _indicator = null;
