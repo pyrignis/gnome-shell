@@ -463,9 +463,6 @@ const FrenchRepublicanCalendarTopMenu = GObject.registerClass(
             this.timeout = null;
             this.toptext="French Republican Calendar";
             let hbox = new St.BoxLayout({ style_class: 'panel-status-menu-box' });
-            hbox.add_child(new St.Label({ text: '\u25BE',
-                                          y_expand: true,
-                                          y_align: Clutter.ActorAlign.CENTER }));
             this.toplabel = new St.Label({ text: this.toptext,
                                            y_expand: true,
                                            y_align: Clutter.ActorAlign.CENTER });
