@@ -59,6 +59,7 @@ class MockActor {
     this.children = [];
     this.signals = new Map();
     this.destroyed = false;
+    this.destroyCount = 0;
     this.width = 0;
   }
 
@@ -76,6 +77,14 @@ class MockActor {
     this.signals.delete(id);
   }
 
+  emit(signal, ...args) {
+    for (const entry of this.signals.values()) {
+      if (entry.signal === signal) {
+        entry.callback(this, ...args);
+      }
+    }
+  }
+
   get_preferred_height() {
     return [20, 20];
   }
@@ -85,10 +94,17 @@ class MockActor {
   }
 
   destroy() {
+    this.destroyCount += 1;
+    if (this.destroyed) {
+      return;
+    }
     this.destroyed = true;
+    this.emit('destroy');
     for (const child of this.children) {
       child.destroy?.();
     }
+    // GObject disconnects the actor's handlers when it is destroyed.
+    this.signals.clear();
   }
 }
 
@@ -220,8 +236,8 @@ class MockPopupMenu {
 }
 
 // PanelMenu.Button extends ButtonBox extends St.Widget: the panel button IS an
-// actor. Its _init(menuAlignment, nameText, dontCreateMenu) creates the menu
-// through setMenu(), and destroying the button destroys the menu (_onDestroy).
+// actor. ButtonBox connects 'destroy' to _onDestroy; PanelMenuButton._onDestroy
+// destroys the menu (45.0 panelMenu.js L28, L194-198; 51.2 L24, L197-201).
 class MockPanelMenuButton extends MockActor {
   constructor(...args) {
     super();
@@ -232,6 +248,7 @@ class MockPanelMenuButton extends MockActor {
   _init(menuAlignment, nameText, dontCreateMenu) {
     this.alignment = menuAlignment;
     this.name = nameText;
+    this.connect('destroy', this._onDestroy.bind(this));
     if (!dontCreateMenu) {
       this.setMenu(new MockPopupMenu(this, menuAlignment));
     }
@@ -244,22 +261,28 @@ class MockPanelMenuButton extends MockActor {
     this.menu = menu;
   }
 
-  destroy() {
+  _onDestroy() {
     if (this.menu) {
       this.menu.destroy();
     }
-    super.destroy();
   }
 }
 
 class MockExtension {}
+
+// Bypass any JavaScript destroy() override to simulate C-level Clutter
+// teardown. This robustness probe does not model screen-lock behavior.
+export function shellDestroyActor(actor) {
+  MockActor.prototype.destroy.call(actor);
+}
 
 export async function loadExtension(dateParts) {
   const state = {
     added: null,
     nextTimer: 0,
     registered: null,
-    timers: new Map()
+    timers: new Map(),
+    removedTimers: []
   };
   const [year, month, day] = dateParts;
   const RealDate = Date;
@@ -314,6 +337,7 @@ export async function loadExtension(dateParts) {
           return id;
         },
         source_remove: id => {
+          state.removedTimers.push(id);
           state.timers.delete(id);
         }
       }

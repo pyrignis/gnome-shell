@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { extensionDir, extensionPath, loadExtension } from './helpers/gnome-shell.js';
+import { extensionDir, extensionPath, loadExtension, shellDestroyActor } from './helpers/gnome-shell.js';
 
 const metadata = JSON.parse(fs.readFileSync(path.join(extensionDir, 'metadata.json'), 'utf8'));
 
@@ -71,15 +71,16 @@ test('enable displays 1 Vendemiaire an I and disable releases GNOME resources', 
     indicator._forwardButton,
     indicator._moreforwardButton
   ];
+  const timeoutId = [...harness.state.timers.keys()][0];
   extension.disable();
   assert.equal(indicator.destroyed, true);
+  assert.equal(indicator.signals.size, 0);
   assert.equal(harness.state.timers.size, 0);
+  assert.deepEqual(harness.state.removedTimers, [timeoutId]);
   for (const object of ownedObjects) {
     assert.equal(object.destroyed, true);
+    assert.equal(object.destroyCount, 1, 'duplicate destroy() call in the parent ownership chain');
     assert.equal(object.signals.size, 0);
-  }
-  for (const field of ['offsetlabel', '_offsetitem', '_morebackButton', '_backButton', '_offsetButton', '_forwardButton', '_moreforwardButton']) {
-    assert.equal(indicator[field], null);
   }
 });
 
@@ -218,4 +219,35 @@ test('the popup menu mock exposes only real GNOME Shell PopupMenu APIs', async (
   assert.equal(indicator.destroyed, true);
   assert.equal(menu.destroyed, true);
   assert.equal(menu.actor.destroyed, true);
+});
+
+test('C-level teardown releases the timer through the destroy signal', async () => {
+  const source = fs.readFileSync(extensionPath, 'utf8');
+  assert.doesNotMatch(
+    source,
+    /^\s*destroy\s*\(\s*\)\s*\{/m,
+    'the indicator must not override destroy() and duplicate parent-owned teardown'
+  );
+
+  const harness = await loadExtension([2024, 8, 22]);
+  const extension = new harness.ExtensionClass();
+  extension.enable();
+  const indicator = harness.state.added.indicator;
+  const timeoutId = [...harness.state.timers.keys()][0];
+
+  // Synthetic robustness probe: bypass any JavaScript destroy() override.
+  // This does not assert that screen lock destroys panel actors.
+  shellDestroyActor(indicator);
+  shellDestroyActor(indicator);
+  assert.equal(indicator.destroyed, true);
+  assert.equal(indicator.menu.destroyed, true);
+  assert.equal(harness.state.timers.size, 0);
+  assert.deepEqual(harness.state.removedTimers, [timeoutId]);
+
+  extension.disable();
+  assert.deepEqual(
+    harness.state.removedTimers,
+    [timeoutId],
+    'repeated teardown must not remove the same GLib source twice'
+  );
 });

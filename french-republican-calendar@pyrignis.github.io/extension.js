@@ -524,6 +524,14 @@ const FrenchRepublicanCalendarTopMenu = GObject.registerClass(
                 this.menu.actor.set_width(naturalSize);
             }
 
+            // Child actors, menu items and signals belong to the parent
+            // teardown chain. Only the GLib timeout needs explicit cleanup.
+            this.connect('destroy', () => {
+                if (this.timeout) {
+                    GLib.source_remove(this.timeout);
+                    this.timeout = null;
+                }
+            });
             this.timeout = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 1, this.update.bind(this));
             this.update();
         }
@@ -619,46 +627,6 @@ const FrenchRepublicanCalendarTopMenu = GObject.registerClass(
                 }
             }
             return daymonth;
-        }
-        destroy() {
-            if (this.timeout) {
-                GLib.source_remove(this.timeout);
-                this.timeout = null;
-            }
-            if (this.offsetlabel) {
-                this.offsetlabel.destroy();
-                this.offsetlabel = null;
-            }
-            if (this._morebackButton) {
-                this._morebackButton.disconnect(this._morebackButton.disconnector);
-                this._morebackButton.destroy();
-                this._morebackButton = null;
-            }
-            if (this._backButton) {
-                this._backButton.disconnect(this._backButton.disconnector);
-                this._backButton.destroy();
-                this._backButton = null;
-            }
-            if (this._offsetButton) {
-                this._offsetButton.disconnect(this._offsetButton.disconnector);
-                this._offsetButton.destroy();
-                this._offsetButton = null;
-            }
-            if (this._forwardButton) {
-                this._forwardButton.disconnect(this._forwardButton.disconnector);
-                this._forwardButton.destroy();
-                this._forwardButton = null;
-            }
-            if (this._moreforwardButton) {
-                this._moreforwardButton.disconnect(this._moreforwardButton.disconnector);
-                this._moreforwardButton.destroy();
-                this._moreforwardButton = null;
-            }
-            if (this._offsetitem) {
-                this._offsetitem.destroy();
-                this._offsetitem = null;
-            }
-            super.destroy();
         }
     }
 );
