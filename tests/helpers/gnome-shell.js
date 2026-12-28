@@ -277,23 +277,80 @@ export function shellDestroyActor(actor) {
 }
 
 export async function loadExtension(dateParts) {
+  const [year, month, day] = dateParts;
+  const RealDate = Date;
+  let currentTime = new RealDate(year, month, day, 12).getTime();
+
   const state = {
     added: null,
     nextTimer: 0,
     registered: null,
     timers: new Map(),
-    removedTimers: []
+    removedTimers: [],
+    advanceTime(milliseconds) {
+      currentTime += milliseconds;
+    },
+    fireTimer(id) {
+      const timer = this.timers.get(id);
+      if (!timer) {
+        throw new Error(`Unknown timer id ${id}`);
+      }
+      const result = timer.callback();
+      if (result === false) {
+        this.timers.delete(id);
+      }
+      return result;
+    }
   };
-  const [year, month, day] = dateParts;
-  const RealDate = Date;
 
   class MockDate extends RealDate {
     constructor(...args) {
-      super(...(args.length ? args : [year, month, day, 12]));
+      super(...(args.length ? args : [currentTime]));
     }
 
     static now() {
-      return new RealDate(year, month, day, 12).getTime();
+      return currentTime;
+    }
+  }
+
+  // Model the GLib.DateTime methods used by the Extension-owned timer with
+  // the same local-calendar semantics as JavaScript Date.
+  class MockDateTime {
+    constructor(timestamp) {
+      this.timestamp = timestamp;
+    }
+
+    static new_now_local() {
+      return new MockDateTime(currentTime);
+    }
+
+    static new_local(year, month, day, hour, minute, second) {
+      const timestamp = new RealDate(
+        year, month - 1, day, hour, minute, second
+      ).getTime();
+      return new MockDateTime(timestamp);
+    }
+
+    add_days(days) {
+      const date = new RealDate(this.timestamp);
+      date.setDate(date.getDate() + days);
+      return new MockDateTime(date.getTime());
+    }
+
+    get_year() {
+      return new RealDate(this.timestamp).getFullYear();
+    }
+
+    get_month() {
+      return new RealDate(this.timestamp).getMonth() + 1;
+    }
+
+    get_day_of_month() {
+      return new RealDate(this.timestamp).getDate();
+    }
+
+    difference(other) {
+      return (this.timestamp - other.timestamp) * 1000;
     }
   }
 
@@ -331,6 +388,13 @@ export async function loadExtension(dateParts) {
     'gi://GLib': {
       default: {
         PRIORITY_DEFAULT: 0,
+        SOURCE_REMOVE: false,
+        DateTime: MockDateTime,
+        timeout_add: (priority, milliseconds, callback) => {
+          const id = ++state.nextTimer;
+          state.timers.set(id, { callback, priority, milliseconds });
+          return id;
+        },
         timeout_add_seconds: (priority, seconds, callback) => {
           const id = ++state.nextTimer;
           state.timers.set(id, { callback, priority, seconds });

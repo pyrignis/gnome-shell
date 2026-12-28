@@ -226,7 +226,53 @@ test('the popup menu mock exposes only real GNOME Shell PopupMenu APIs', async (
   assert.equal(menu.actor.destroyed, true);
 });
 
-test('C-level teardown releases the timer through the destroy signal', async () => {
+test('Extension updates at the next local midnight and rearms one timer', async () => {
+  const source = fs.readFileSync(extensionPath, 'utf8');
+  assert.doesNotMatch(source, /this\.timeout\b/, 'the indicator must not own the timer');
+  assert.doesNotMatch(source, /GLib\.timeout_add_seconds\s*\(/, 'no one-second polling timer');
+
+  const harness = await loadExtension([2024, 8, 22]);
+  const extension = new harness.ExtensionClass();
+  extension.enable();
+  const indicator = harness.state.added.indicator;
+  assert.equal(harness.state.timers.size, 1);
+
+  const [firstId, firstTimer] = [...harness.state.timers.entries()][0];
+  const firstDelay = new Date(2024, 8, 23).getTime() -
+    new Date(2024, 8, 22, 12).getTime();
+  assert.equal(firstTimer.milliseconds, firstDelay);
+  assert.equal(firstTimer.seconds, undefined);
+
+  let updateCount = 0;
+  const originalUpdate = indicator.update.bind(indicator);
+  indicator.update = (...args) => {
+    updateCount += 1;
+    return originalUpdate(...args);
+  };
+
+  harness.state.advanceTime(firstDelay);
+  const result = harness.state.fireTimer(firstId);
+  assert.equal(result, false, 'the one-shot callback returns SOURCE_REMOVE');
+  assert.equal(updateCount, 1);
+  assert.equal(indicator.toptext, '2 Vendémiaire, year 233');
+  assert.equal(harness.state.timers.size, 1, 'exactly one replacement timer');
+
+  const [secondId, secondTimer] = [...harness.state.timers.entries()][0];
+  const secondDelay = new Date(2024, 8, 24).getTime() -
+    new Date(2024, 8, 23).getTime();
+  assert.notEqual(secondId, firstId);
+  assert.equal(secondTimer.milliseconds, secondDelay);
+
+  extension.disable();
+  assert.equal(harness.state.timers.size, 0);
+  assert.deepEqual(
+    harness.state.removedTimers,
+    [secondId],
+    'disable removes the currently scheduled timer exactly once'
+  );
+});
+
+test('C-level teardown releases the Extension-owned timer through the destroy signal', async () => {
   const source = fs.readFileSync(extensionPath, 'utf8');
   assert.doesNotMatch(
     source,
