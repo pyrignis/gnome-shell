@@ -10,6 +10,7 @@ This is an independent fork of **French Republican Calendar** by **Jean-Christop
 # French Revolutionary Calendar
 
 <img align="right" src="french-republican-calendar@pyrignis.github.io/icon.png?raw=true" alt="French Revolutionary Calendar" />
+
 This utility displays the current date of the [French Republican Calendar](http://en.wikipedia.org/wiki/French_Republican_Calendar) in the top panel using the [equinox rule](http://en.wikipedia.org/wiki/French_Republican_Calendar#Converting_from_the_Gregorian_Calendar).
 
 It also displays (when clicked) details such as the name of the day and the aspect celebrated this day (often a plant or an instrument of labor).
