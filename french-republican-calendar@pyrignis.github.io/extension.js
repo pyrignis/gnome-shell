@@ -522,9 +522,9 @@ const FrenchRepublicanCalendarTopMenu = GObject.registerClass(
             let naturalSize=this.iso.get_preferred_height(900000)[0]*12;
             let minSize=Main.panel.width/6;
             if (minSize>naturalSize) {
-                this.menu.set_width(minSize);
+                this.menu.actor.set_width(minSize);
             } else {
-                this.menu.set_width(naturalSize);
+                this.menu.actor.set_width(naturalSize);
             }
 
             this.timeout = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 1, this.update.bind(this));

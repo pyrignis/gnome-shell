@@ -60,6 +60,7 @@ class MockMenu extends MockActor {
   constructor() {
     super();
     this.items = [];
+    this.actor = new MockActor();
   }
 
   addMenuItem(item) {

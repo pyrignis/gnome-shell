@@ -11,7 +11,7 @@ test('metadata and runtime files satisfy the GNOME extension layout', () => {
   assert.equal(metadata.uuid, path.basename(extensionDir));
   assert.equal(metadata.name, 'French Republican Calendar (pyrignis)');
   assert.equal(metadata.url, 'https://github.com/pyrignis/gnome-shell');
-  assert.deepEqual(metadata['shell-version'], ['45', '46', '47', '48']);
+  assert.deepEqual(metadata['shell-version'], ['45', '46', '47', '48', '51']);
   assert.equal('version' in metadata, false);
   assert.match(metadata.description, /Jean-Christophe Dubacq/);
   assert.equal(metadata['gettext-domain'], metadata.uuid);
@@ -60,6 +60,7 @@ test('enable displays 1 Vendemiaire an I and disable releases GNOME resources', 
   assert.equal(indicator.longdatebtext, '<i>Raisin</i>, jour 1 de la première décade');
   assert.equal(indicator.toplabel.markup, indicator.toptext);
   assert.equal(harness.state.timers.size, 1);
+  assert.equal(indicator.menu.actor.width, 240);
 
   const ownedObjects = [
     indicator.offsetlabel,
