@@ -1,0 +1,46 @@
+{
+  "uuid": "french-republican-calendar@pyrignis.github.io",
+  "runtime_dir": "french-republican-calendar@pyrignis.github.io",
+  "entry": "extension.js",
+  "gettext_domain": "french-republican-calendar@pyrignis.github.io",
+  "locales": [
+    "fr"
+  ],
+  "build": {
+    "command": "./scripts/package_extension.sh --build-only",
+    "archive": "french-republican-calendar@pyrignis.github.io.zip"
+  },
+  "tests": {
+    "commands": [
+      "npm run check",
+      "npm test",
+      "python3 -m unittest tests/test_shexli_gate.py",
+      "sh -n scripts/smoke_test_wayland.sh",
+      "sh scripts/smoke_test_wayland.sh usage > /dev/null",
+      "sh scripts/smoke_test_wayland.sh checklist > /dev/null"
+    ]
+  },
+  "validation": {
+    "required_archive_files": [
+      "COPYING",
+      "NOTICE",
+      "extension.js",
+      "icon.svg",
+      "locale/fr/LC_MESSAGES/french-republican-calendar@pyrignis.github.io.mo",
+      "metadata.json",
+      "stylesheet.css"
+    ],
+    "forbidden_in_archive": [
+      "po/",
+      "screenshot.png"
+    ],
+    "notice_attribution": [
+      "Jean-Christophe Dubacq",
+      "jcdubacq/gnome-shell"
+    ]
+  },
+  "shexli": {
+    "analyzer_version": "0.2.1",
+    "baseline": "baselines/french-republican-calendar/shexli.json"
+  }
+}

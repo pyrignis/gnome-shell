@@ -1,6 +1,16 @@
 #!/bin/sh
 set -eu
 
+BUILD_ONLY=0
+if [ "${1-}" = "--build-only" ]; then
+    BUILD_ONLY=1
+    shift
+fi
+if [ "$#" -ne 0 ]; then
+    printf 'Usage: %s [--build-only]\n' "$0" >&2
+    exit 2
+fi
+
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 EXTENSION_DIR="$ROOT/french-republican-calendar@pyrignis.github.io"
 UUID=$(uv run --no-project python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["uuid"])' "$EXTENSION_DIR/metadata.json")
@@ -31,5 +41,7 @@ else
     (cd "$STAGING/$UUID" && zip -q -r "$ARCHIVE" .)
 fi
 
-uv run --no-project python3 "$ROOT/scripts/validate_archive.py" "$ARCHIVE"
+if [ "$BUILD_ONLY" -eq 0 ]; then
+    uv run --no-project python3 "$ROOT/scripts/validate_archive.py" "$ARCHIVE"
+fi
 printf '%s\n' "$ARCHIVE"

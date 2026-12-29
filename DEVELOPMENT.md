@@ -40,6 +40,16 @@ npm test             # Unit tests with mocked GNOME Shell APIs
 
 `./scripts/package_extension.sh` creates `french-republican-calendar@pyrignis.github.io.zip`. It uses the official `gnome-extensions pack` tool when available and validates the archive contents with `scripts/validate_archive.py`.
 
+The `gnome-extension.json` manifest declares the build, test, archive-validation, and Shexli contracts consumed by the parent `pyrignis/gnome-shell-extensions` workspace. During the migration, the existing standalone commands remain supported and no legacy tool is removed before the parent replacement is proven.
+
+To build the same archive without running the legacy validator, use:
+
+```sh
+./scripts/package_extension.sh --build-only
+```
+
+The default invocation remains **build + validate**. The parent workspace runs the build-only form and performs validation with its own shared tooling.
+
 GitHub Actions runs the tests on every push and pull request. The package job installs the official GNOME Shell tools, builds the extension archive, runs Shexli, and uploads it as the `french-republican-calendar-gnome` artifact. Pushing a tag named `v*` also attaches the archive to a GitHub release.
 
 ## Real Shell tests on Wayland
