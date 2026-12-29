@@ -89,6 +89,18 @@ test('enable displays 1 Vendemiaire an I and disable releases GNOME resources', 
   }
 });
 
+test('offset button registers its label through StBin.set_child for GNOME 45 teardown', async () => {
+  const harness = await loadExtension([2024, 8, 22]);
+  const extension = new harness.ExtensionClass();
+  extension.enable();
+  const indicator = harness.state.added.indicator;
+
+  assert.equal(indicator._offsetButton.child, indicator.offsetlabel);
+  assert.ok(indicator._offsetButton.children.includes(indicator.offsetlabel));
+
+  extension.disable();
+});
+
 test('panel shows the republican date without the decorative ▾ (U+25BE) triangle', async () => {
   const source = fs.readFileSync(extensionPath, 'utf8');
   assert.doesNotMatch(source, /\\u25BE/, 'source must not build the ▾ triangle label');
