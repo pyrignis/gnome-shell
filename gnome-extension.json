@@ -7,7 +7,7 @@
     "fr"
   ],
   "build": {
-    "command": "./scripts/package_extension.sh --build-only",
+    "command": "./scripts/package_extension.sh --build-only --zip-only",
     "archive": "french-republican-calendar@pyrignis.github.io.zip"
   },
   "tests": {
