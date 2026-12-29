@@ -501,7 +501,7 @@ const FrenchRepublicanCalendarTopMenu = GObject.registerClass(
                                              x_expand: true,
                                              x_align: Clutter.ActorAlign.START,
                                              y_align: Clutter.ActorAlign.CENTER });
-            this._offsetButton.add_child(this.offsetlabel);
+            this._offsetButton.set_child(this.offsetlabel);
             this._offsetButton.disconnector = this._offsetButton.connect('clicked', this.changeOffsetToday.bind(this));
             this._offsetitem.add_child(this._offsetButton);
             this._forwardButton = new St.Button({ style_class: 'calendar-change-month-forward',

@@ -124,6 +124,32 @@ class MockLabel extends MockActor {
   }
 }
 
+// St.Button extends StBin (45.10 st-button.c:92). set_child() records the
+// StBin child, while generic add_child() does not. GNOME 45's StBin remove()
+// only detaches that recorded child (45.10 st-bin.c:73-80); confusing the two
+// makes clutter_actor_dispose abort. GNOME 51.2 removed that container iface.
+class MockButton extends MockActor {
+  constructor(params = {}) {
+    super(params);
+    this.child = null;
+    if (params.child)
+      this.set_child(params.child);
+  }
+
+  set_child(child) {
+    if (this.child === child)
+      return;
+    if (this.child) {
+      const index = this.children.indexOf(this.child);
+      if (index !== -1)
+        this.children.splice(index, 1);
+    }
+    this.child = child;
+    if (child)
+      this.add_child(child);
+  }
+}
+
 // PopupBaseMenuItem extends St.BoxLayout: menu items ARE actors. The base
 // class has no label of its own.
 class MockPopupBaseMenuItem extends MockActor {}
@@ -375,7 +401,7 @@ export async function loadExtension(dateParts) {
       default: { ActorAlign: { CENTER: 'center', START: 'start' } }
     },
     'gi://St': {
-      default: { BoxLayout: MockActor, Button: MockActor, Label: MockLabel }
+      default: { BoxLayout: MockActor, Button: MockButton, Label: MockLabel }
     },
     'gi://GObject': {
       default: {

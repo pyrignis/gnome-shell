@@ -50,6 +50,12 @@ To build the same archive without running the legacy validator, use:
 
 The default invocation remains **build + validate**. The parent workspace runs the build-only form and performs validation with its own shared tooling.
 
+### `StButton` child ownership
+
+`St.Button` extends `StBin`. Register a label with `set_child()` (or the `child` property), not generic `add_child()`. On GNOME 45, `StBin` container removal only detaches the child recorded by `set_child()`; using `add_child()` can make `clutter_actor_dispose` abort during disable. The regression test `offset button registers its label through StBin.set_child for GNOME 45 teardown` guards this API contract.
+
+Sources: [GNOME Shell 45.10 — `StButton` extends `StBin`](https://github.com/GNOME/gnome-shell/blob/45.10/src/st/st-button.c#L92) and [`StBin` container removal](https://github.com/GNOME/gnome-shell/blob/45.10/src/st/st-bin.c#L73-L80).
+
 GitHub Actions runs the tests on every push and pull request. The package job installs the official GNOME Shell tools, builds the extension archive, runs Shexli, and uploads it as the `french-republican-calendar-gnome` artifact. Pushing a tag named `v*` also attaches the archive to a GitHub release.
 
 ## Real Shell tests on Wayland
