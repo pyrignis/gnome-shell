@@ -2,14 +2,18 @@
 set -eu
 
 BUILD_ONLY=0
-if [ "${1-}" = "--build-only" ]; then
-    BUILD_ONLY=1
+ZIP_ONLY=0
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --build-only) BUILD_ONLY=1 ;;
+        --zip-only) ZIP_ONLY=1 ;;
+        *)
+            printf 'Usage: %s [--build-only] [--zip-only]\n' "$0" >&2
+            exit 2
+            ;;
+    esac
     shift
-fi
-if [ "$#" -ne 0 ]; then
-    printf 'Usage: %s [--build-only]\n' "$0" >&2
-    exit 2
-fi
+done
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 EXTENSION_DIR="$ROOT/french-republican-calendar@pyrignis.github.io"
@@ -24,7 +28,7 @@ cp -a "$EXTENSION_DIR" "$STAGING/$UUID"
 rm -rf "$STAGING/$UUID/screenshot.png"
 rm -f "$ARCHIVE" "$GNOME_ARCHIVE"
 
-if command -v gnome-extensions >/dev/null 2>&1; then
+if [ "$ZIP_ONLY" -eq 0 ] && command -v gnome-extensions >/dev/null 2>&1; then
     set --
     for file in "$STAGING/$UUID"/*; do
         [ -f "$file" ] || continue
@@ -38,7 +42,7 @@ if command -v gnome-extensions >/dev/null 2>&1; then
     mv "$GNOME_ARCHIVE" "$ARCHIVE"
 else
     rm -rf "$STAGING/$UUID/po"
-    (cd "$STAGING/$UUID" && zip -q -r "$ARCHIVE" .)
+    uv run --no-project python3 "$ROOT/scripts/zip_archive.py" "$STAGING/$UUID" "$ARCHIVE"
 fi
 
 if [ "$BUILD_ONLY" -eq 0 ]; then

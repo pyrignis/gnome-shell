@@ -13,22 +13,17 @@
 
 [uv](https://docs.astral.sh/uv/) is required for packaging and static analysis:
 
-- `./scripts/package_extension.sh` uses `uv run --no-project python3` to read `metadata.json` and to run `scripts/validate_archive.py`.
+- `./scripts/package_extension.sh` uses `uv run --no-project python3` to read `metadata.json`, run `scripts/validate_archive.py`, and run `scripts/zip_archive.py` in lightweight mode.
 - Shexli (the extensions.gnome.org static analyzer) is run with `uvx --from shexli shexli <archive>.zip`.
 
-### GNOME tools, Gettext, and zip
+### GNOME tools and Gettext
 
-The packaging script uses the official GNOME Shell tools when available, and falls back to `zip` otherwise. CI installs them on Ubuntu 24.04 with:
+By default, the packaging script uses `gnome-extensions pack` when the command is available and falls back to Python's standard `zipfile` module otherwise. The explicit `--zip-only` mode always uses `zipfile`, even when GNOME Shell is installed; it requires neither GNOME Shell nor a `zip` executable. CI uses this lightweight mode and does not install GNOME Shell.
 
-```sh
-sudo apt-get install --yes gnome-shell gettext zip
-```
+- `gnome-shell` is optional and only needed for the default `gnome-extensions pack` path.
+- `gettext` provides `xgettext`, `msgmerge`, and `msgfmt` when regenerating translation catalogs; it is not needed to package the tracked catalog.
 
-- `gnome-shell` provides the `gnome-extensions` command (used by `gnome-extensions pack`).
-- `gettext` provides `xgettext`, `msgmerge`, and `msgfmt` for translation catalogs.
-- `zip` is the fallback archiver when `gnome-extensions` is not available.
-
-On Fedora, the equivalent packages are `gnome-shell`, `gettext`, and `zip`.
+On Fedora, the optional packages for the default path and translation regeneration are `gnome-shell` and `gettext`.
 
 ## Tests and packaging
 
@@ -36,19 +31,20 @@ On Fedora, the equivalent packages are `gnome-shell`, `gettext`, and `zip`.
 npm run check        # JavaScript syntax check
 npm test             # Unit tests with mocked GNOME Shell APIs
 ./scripts/package_extension.sh   # Build and validate the .zip archive
+./scripts/package_extension.sh --zip-only   # Lightweight build without GNOME tools
 ```
 
-`./scripts/package_extension.sh` creates `french-republican-calendar@pyrignis.github.io.zip`. It uses the official `gnome-extensions pack` tool when available and validates the archive contents with `scripts/validate_archive.py`.
+`./scripts/package_extension.sh` creates `french-republican-calendar@pyrignis.github.io.zip` and validates the archive contents with `scripts/validate_archive.py`. The default prefers `gnome-extensions pack` when available; `--zip-only` always uses the Python `zipfile` packager in `scripts/zip_archive.py`.
 
 The `gnome-extension.json` manifest declares the build, test, archive-validation, and Shexli contracts consumed by the parent `pyrignis/gnome-shell-extensions` workspace. During the migration, the existing standalone commands remain supported and no legacy tool is removed before the parent replacement is proven.
 
 To build the same archive without running the legacy validator, use:
 
 ```sh
-./scripts/package_extension.sh --build-only
+./scripts/package_extension.sh --build-only --zip-only
 ```
 
-The default invocation remains **build + validate**. The parent workspace runs the build-only form and performs validation with its own shared tooling.
+The default invocation remains **build + validate**. The parent workspace runs the build-only, zip-only form and performs validation with its own shared tooling. Both flags are accepted in either order.
 
 ### `StButton` child ownership
 
@@ -56,7 +52,7 @@ The default invocation remains **build + validate**. The parent workspace runs t
 
 Sources: [GNOME Shell 45.10 — `StButton` extends `StBin`](https://github.com/GNOME/gnome-shell/blob/45.10/src/st/st-button.c#L92) and [`StBin` container removal](https://github.com/GNOME/gnome-shell/blob/45.10/src/st/st-bin.c#L73-L80).
 
-GitHub Actions runs the tests on every push and pull request. The package job installs the official GNOME Shell tools, builds the extension archive, runs Shexli, and uploads it as the `french-republican-calendar-gnome` artifact. Pushing a tag named `v*` also attaches the archive to a GitHub release.
+GitHub Actions runs the tests on every push and pull request. The package job uses `--zip-only` without installing GNOME Shell, builds and validates the extension archive, runs Shexli, and uploads it as the `french-republican-calendar-gnome` artifact. Pushing a tag named `v*` also attaches the archive to a GitHub release.
 
 ## Real Shell tests on Wayland
 

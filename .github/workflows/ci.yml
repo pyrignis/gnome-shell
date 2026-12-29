@@ -32,16 +32,12 @@ jobs:
   package:
     needs: test
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - name: Install the official GNOME extension tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes gnome-shell gettext zip
       - uses: astral-sh/setup-uv@v6
       - name: Build and validate the GNOME extension archive
-        run: ./scripts/package_extension.sh
+        run: ./scripts/package_extension.sh --zip-only
       - name: Run the extensions.gnome.org static analyzer gate
         run: |
           set +e
