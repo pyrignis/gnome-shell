@@ -23,8 +23,8 @@
       "severity": "error",
       "max_findings": 1,
       "max_evidence": 1,
-      "required_shell_versions": ["51"],
-      "justification": "shexli 0.2.1 metadata.py classifies every major version greater than 50 as an implausible future release. GNOME Shell 51.2 is the real-Shell-tested reference version. This exception is valid only for analyzer 0.2.1 and metadata exactly equal to [\"51\"]; revisit it when upgrading shexli."
+      "required_shell_versions": ["45", "46", "47", "48", "49", "50", "51"],
+      "justification": "shexli 0.2.1 metadata.py classifies every major version greater than 50 as an implausible future release. GNOME Shell 51.2 is the real-Shell-tested reference version for this rule; versions 45-50 are <= 50 and do not trigger it. All declared versions were validated by strict real-Shell runs on 2027-01-01/02 (45.10, 46.10, 47.10, 48.8, 49.10, 50.7, 51.2 — issue #24). This exception is valid only for analyzer 0.2.1 and the shell-version list declared in metadata.json (required_shell_versions kept exactly equal to it); revisit it when upgrading shexli or declaring more versions."
     }
   }
 }

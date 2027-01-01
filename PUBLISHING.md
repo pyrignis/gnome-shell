@@ -18,7 +18,7 @@ The extension uses the independent identity `french-republican-calendar@pyrignis
 
    After installation, compare the installed code with the tested commit and confirm that the extension is enabled and `ACTIVE`. Check the panel label, the menu, date navigation, lock/unlock, and disable/re-enable. Clearly identify any experimental version and keep its restoration plan.
 
-2. Keep `shell-version` limited to stable GNOME releases actually tested. Add newer versions only after testing them. At present only `51` is declared because GNOME Shell 51.2 is the validated reference; using GNOME 45+ APIs does not establish that versions 45–50 were tested.
+2. Keep `shell-version` limited to stable GNOME releases actually tested. Add newer versions only after testing them. Versions `45`–`51` are declared, each validated by a strict real-Shell run (45.10, 46.10, 47.10, 48.8, 49.10, 50.7, 51.2 — runs of 2027-01-01/02, issue #24).
 
 3. Run all checks:
 
@@ -47,7 +47,7 @@ The extension uses the independent identity `french-republican-calendar@pyrignis
    |---|---|
    | `EGO-L-002`, `EGO-L-005` | The analyzer does not model the `PanelMenu.Button` → `PopupMenu` → Clutter/GObject ownership chain that destroys child actors and releases references. Do not add duplicate manual destruction to satisfy the heuristic. |
    | `EGO-L-003` | GObject automatically disconnects the five button handlers and the Extension's indicator `destroy` handler when their actors are destroyed. The latter only clears the Extension-owned timeout. |
-   | `EGO-M-004` | shexli 0.2.1 treats every major version greater than 50 as future. The narrow exception applies only to analyzer 0.2.1 and `shell-version` exactly `["51"]`, the real-Shell-tested reference. |
+   | `EGO-M-004` | shexli 0.2.1 treats every major version greater than 50 as future. The narrow exception applies only to analyzer 0.2.1 and `shell-version` exactly equal to the declared list (currently `["45", "46", "47", "48", "49", "50", "51"]`), kept identical to `required_shell_versions` in the baseline. |
 
    The gate rejects unknown rules, additional findings or evidence, severity changes, analyzer version changes, invalid reports and every error other than the narrow `EGO-M-004` exception. A baseline entry is not a claim that its finding is fixed; remove stale entries when the underlying code is corrected.
 
