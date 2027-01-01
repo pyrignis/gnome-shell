@@ -10,7 +10,7 @@ from scripts.shexli_gate import GateError, evaluate, main
 
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE = json.loads((ROOT / "scripts/shexli_baseline.json").read_text(encoding="utf-8"))
-METADATA = {"shell-version": ["51"]}
+METADATA = {"shell-version": ["45", "46", "47", "48", "49", "50", "51"]}
 
 
 def finding(rule_id, severity="warning", evidence_count=1):
@@ -80,10 +80,10 @@ class ShexliGateTest(unittest.TestCase):
             finding("EGO-M-004", severity="error"),
         ])
 
-    def test_metadata_outside_narrow_exception_is_rejected(self):
+    def test_metadata_with_unvalidated_version_is_rejected(self):
         self.assert_rejected(
             [finding("EGO-M-004", severity="error")],
-            metadata={"shell-version": ["45", "51"]},
+            metadata={"shell-version": ["45", "46", "47", "48", "49", "50", "51", "52"]},
         )
 
     def test_analyzer_invocation_failure_is_rejected(self):
