@@ -29,6 +29,8 @@ The extension uses the independent identity `french-republican-calendar@pyrignis
    ./scripts/package_extension.sh
    ```
 
+   If translatable strings changed, first run `./scripts/update_translations.sh` and review the catalog diffs. The packaging step compiles the catalogs; compiled `.mo` files are not tracked in source.
+
 4. Run the same static analyzer used by extensions.gnome.org reviewers, with [uv](https://docs.astral.sh/uv/) installed, then apply the reviewed CI gate:
 
    ```sh
@@ -49,7 +51,7 @@ The extension uses the independent identity `french-republican-calendar@pyrignis
 
    The gate rejects unknown rules, additional findings or evidence, severity changes, analyzer version changes, invalid reports and every error other than the narrow `EGO-M-004` exception. A baseline entry is not a claim that its finding is fixed; remove stale entries when the underlying code is corrected.
 
-5. Confirm that the archive contains `NOTICE` and `COPYING`, including attribution to Jean-Christophe Dubacq, and does not contain `po/`, screenshots, build scripts or other unnecessary files.
+5. Confirm that the archive contains `NOTICE` and `COPYING` (including attribution to Jean-Christophe Dubacq), `extension.js`, `metadata.json`, `stylesheet.css`, all four `calendar-arrow-*.svg` files, `icon.svg`, `icon.png`, and the compiled French locale catalog. It must exclude `po/`, screenshots, build scripts and other unexpected files. Inspect the archive listing before uploading it.
 
 ## Submit for review
 

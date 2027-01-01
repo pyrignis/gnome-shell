@@ -5,6 +5,8 @@
   "scripts": {
     "check": "node --check french-republican-calendar@pyrignis.github.io/extension.js",
     "test": "node --experimental-vm-modules --test tests/*.test.js",
-    "package": "./scripts/package_extension.sh"
+    "translations": "./scripts/update_translations.sh",
+    "package": "./scripts/package_extension.sh",
+    "package:zip-only": "./scripts/package_extension.sh --zip-only"
   }
 }

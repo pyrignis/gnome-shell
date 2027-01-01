@@ -18,25 +18,28 @@
 
 ### GNOME tools and Gettext
 
-By default, the packaging script uses `gnome-extensions pack` when the command is available and falls back to Python's standard `zipfile` module otherwise. The explicit `--zip-only` mode always uses `zipfile`, even when GNOME Shell is installed; it requires neither GNOME Shell nor a `zip` executable. CI uses this lightweight mode and does not install GNOME Shell.
+By default, the packaging script uses `gnome-extensions pack` when the command is available and falls back to Python's standard `zipfile` module otherwise. The explicit `--zip-only` mode always uses `zipfile`, even when GNOME Shell is installed; it requires neither GNOME Shell nor a `zip` executable. Both paths compile the catalogs from `po/` in a staging directory. CI uses this lightweight mode, installs Gettext, and does not install GNOME Shell.
 
 - `gnome-shell` is optional and only needed for the default `gnome-extensions pack` path.
-- `gettext` provides `xgettext`, `msgmerge`, and `msgfmt` when regenerating translation catalogs; it is not needed to package the tracked catalog.
+- `gettext` provides `xgettext` and `msgmerge` for `scripts/update_translations.sh`, and `msgfmt` for compiling catalogs during packaging.
 
-On Fedora, the optional packages for the default path and translation regeneration are `gnome-shell` and `gettext`.
+On Fedora, install `gettext` for packaging and translation regeneration. The `gnome-shell` package is optional for the default path; no `zip` package is needed.
 
 ## Tests and packaging
 
 ```sh
 npm run check        # JavaScript syntax check
 npm test             # Unit tests with mocked GNOME Shell APIs
-./scripts/package_extension.sh   # Build and validate the .zip archive
+./scripts/update_translations.sh   # Refresh PO catalogs after string changes
+./scripts/package_extension.sh     # Compile catalogs, build and validate the ZIP
 ./scripts/package_extension.sh --zip-only   # Lightweight build without GNOME tools
 ```
 
-`./scripts/package_extension.sh` creates `french-republican-calendar@pyrignis.github.io.zip` and validates the archive contents with `scripts/validate_archive.py`. The default prefers `gnome-extensions pack` when available; `--zip-only` always uses the Python `zipfile` packager in `scripts/zip_archive.py`.
+`./scripts/update_translations.sh` refreshes `po/messages.pot` and the existing PO catalogs when translatable strings change. Review the resulting catalog diffs before committing them.
 
-The `gnome-extension.json` manifest declares the build, test, archive-validation, and Shexli contracts consumed by the parent `pyrignis/gnome-shell-extensions` workspace. During the migration, the existing standalone commands remain supported and no legacy tool is removed before the parent replacement is proven.
+`./scripts/package_extension.sh` creates `french-republican-calendar@pyrignis.github.io.zip` and compiles the catalogs from `po/` in a staging directory on every build. Compiled `.mo` files are build artifacts, not tracked sources. The default path uses `gnome-extensions pack --podir --gettext-domain` when available; `--zip-only` compiles the catalogs with `msgfmt` and uses the Python `zipfile` packager in `scripts/zip_archive.py`. Both paths validate the archive with `scripts/validate_archive.py` unless `--build-only` is specified.
+
+The `gnome-extension.json` manifest declares the build, test, archive-validation, and Shexli contracts consumed by the parent `pyrignis/gnome-shell-extensions` workspace. Standalone commands remain supported for independent extension development; legacy tools are removed only after their replacement and callers have been reviewed.
 
 To build the same archive without running the legacy validator, use:
 
@@ -52,7 +55,7 @@ The default invocation remains **build + validate**. The parent workspace runs t
 
 Sources: [GNOME Shell 45.10 — `StButton` extends `StBin`](https://github.com/GNOME/gnome-shell/blob/45.10/src/st/st-button.c#L92) and [`StBin` container removal](https://github.com/GNOME/gnome-shell/blob/45.10/src/st/st-bin.c#L73-L80).
 
-GitHub Actions runs the tests on every push and pull request. The package job uses `--zip-only` without installing GNOME Shell, builds and validates the extension archive, runs Shexli, and uploads it as the `french-republican-calendar-gnome` artifact. Pushing a tag named `v*` also attaches the archive to a GitHub release.
+GitHub Actions runs the tests on every push and pull request. The package job installs Gettext, uses `--zip-only` without installing GNOME Shell or a `zip` executable, builds and validates the extension archive, runs Shexli, and uploads it as the `french-republican-calendar-gnome` artifact. Pushing a tag named `v*` also attaches the archive to a GitHub release.
 
 ## Real Shell tests on Wayland
 

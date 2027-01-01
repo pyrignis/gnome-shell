@@ -24,7 +24,12 @@
     "required_archive_files": [
       "COPYING",
       "NOTICE",
+      "calendar-arrow-left.svg",
+      "calendar-arrow-right.svg",
+      "calendar-arrow-single-left.svg",
+      "calendar-arrow-single-right.svg",
       "extension.js",
+      "icon.png",
       "icon.svg",
       "locale/fr/LC_MESSAGES/french-republican-calendar@pyrignis.github.io.mo",
       "metadata.json",
