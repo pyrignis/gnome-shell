@@ -1,19 +1,13 @@
-const Clutter = imports.gi.Clutter;
-const St = imports.gi.St;
-const PanelMenu = imports.ui.panelMenu;
-const PopupMenu = imports.ui.popupMenu;
-const Slider = imports.ui.slider;
-const Panel = imports.ui.panel;
-const Main = imports.ui.main;
-//const Tweener = imports.ui.tweener;
-const Tweener = imports.tweener.tweener;
-const Mainloop = imports.mainloop;
+import Clutter from 'gi://Clutter';
+import St from 'gi://St';
+import GObject from 'gi://GObject';
+import GLib from 'gi://GLib';
 
-const ExtensionUtils = imports.misc.extensionUtils;
-const Me = ExtensionUtils.getCurrentExtension();
-const Gettext = imports.gettext.domain('FRC');
-const _ = Gettext.gettext;
-const GObject = imports.gi.GObject;
+import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
+import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+
+import {Extension, gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 let button, timeout, textbox, text, dtext, textb, dtextb, label, dlabel, date, longdate, longdateb;
 
@@ -481,7 +475,7 @@ const FrenchRepublicanCalendarTopMenu = GObject.registerClass(
             this.toplabel.clutter_text.set_use_markup(true);
             // this.toplabel.clutter_text.set_width(200);
             hbox.add_child(this.toplabel);
-            this.actor.add_actor(hbox);
+            this.add_child(hbox);
             let upd=['longdate','longdateb','julian','iso'];
             for (let i=0;i<upd.length;i++) {
                 this[upd[i]] = new PopupMenu.PopupMenuItem(upd[i],{activate: false});
@@ -497,12 +491,12 @@ const FrenchRepublicanCalendarTopMenu = GObject.registerClass(
             this._morebackButton = new St.Button({ style_class: 'calendar-change-month-more-back',
                                                    accessible_name: _("Previous month"),
                                                    can_focus: true });
-            this._offsetitem.actor.add(this._morebackButton);
+            this._offsetitem.add_child(this._morebackButton);
             this._morebackButton.disconnector = this._morebackButton.connect('clicked', this.changeOffsetMinusThirty.bind(this));
             this._backButton = new St.Button({ style_class: 'calendar-change-month-back',
                                                accessible_name: _("Previous day"),
                                                can_focus: true });
-            this._offsetitem.actor.add(this._backButton);
+            this._offsetitem.add_child(this._backButton);
             this._backButton.disconnector = this._backButton.connect('clicked', this.changeOffsetMinusOne.bind(this));
             this._offsetButton = new St.Button({ style_class: 'calendar-offset',
                                                  y_expand: true,
@@ -515,29 +509,29 @@ const FrenchRepublicanCalendarTopMenu = GObject.registerClass(
                                              x_expand: true,
                                              x_align: Clutter.ActorAlign.START,
                                              y_align: Clutter.ActorAlign.CENTER });
-            this._offsetButton.add_actor(this.offsetlabel);
+            this._offsetButton.set_child(this.offsetlabel);
             this._offsetButton.disconnector = this._offsetButton.connect('clicked', this.changeOffsetToday.bind(this));
-            this._offsetitem.actor.add(this._offsetButton);
+            this._offsetitem.add_child(this._offsetButton);
             this._forwardButton = new St.Button({ style_class: 'calendar-change-month-forward',
                                                   accessible_name: _("Next day"),
                                                   can_focus: true });
-            this._offsetitem.actor.add(this._forwardButton);
+            this._offsetitem.add_child(this._forwardButton);
             this._forwardButton.disconnector = this._forwardButton.connect('clicked', this.changeOffsetPlusOne.bind(this));
             this._moreforwardButton = new St.Button({ style_class: 'calendar-change-month-more-forward',
                                                       accessible_name: _("Next month"),
                                                       can_focus: true });
-            this._offsetitem.actor.add(this._moreforwardButton);
+            this._offsetitem.add_child(this._moreforwardButton);
             this._moreforwardButton.disconnector = this._moreforwardButton.connect('clicked', this.changeOffsetPlusThirty.bind(this));
             this.menu.addMenuItem(this._offsetitem);
-            let naturalSize=this.iso.actor.get_preferred_height(900000)[0]*12;
-            let minSize=Main.panel.actor.width/6;
+            let naturalSize=this.iso.get_preferred_height(900000)[0]*12;
+            let minSize=Main.panel.width/6;
             if (minSize>naturalSize) {
                 this.menu.actor.set_width(minSize);
             } else {
                 this.menu.actor.set_width(naturalSize);
             }
 
-            this.timeout = Mainloop.timeout_add_seconds(1, this.update.bind(this));
+            this.timeout = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 1, this.update.bind(this));
             this.update();
         }
         changeOffset(value,relative) {
@@ -635,14 +629,14 @@ const FrenchRepublicanCalendarTopMenu = GObject.registerClass(
         }
         destroy() {
             if (this.timeout) {
-                Mainloop.source_remove(this.timeout);
+                GLib.source_remove(this.timeout);
             }
             let buttons = ['_morebackButton','_backButton','_offsetButton','_forwardButton','_moreforwardButton'];
             for (let i = 0;i<buttons.length;i++) {
                 let b = this[buttons[i]];
                 b.disconnect(b.disconnector);
             }
-            this.parent();
+            super.destroy();
         }
     }
 );
@@ -669,22 +663,23 @@ function _romanNumeral(n) {
     return '';
 }
 
-function init() {
-    ExtensionUtils.initTranslations();
-}
+let _indicator = null;
 
-let _indicator;
+export default class FrenchRepublicanCalendarExtension extends Extension {
+    enable() {
+        _indicator = new FrenchRepublicanCalendarTopMenu;
+        let pos = 1;
+        if ('apps-menu' in Main.panel.statusArea)
+            pos = 2;
+        Main.panel.addToStatusArea('frenchrepublicancalendar-menu', _indicator, pos, 'center');
+    }
 
-function enable() {
-    _indicator = new FrenchRepublicanCalendarTopMenu;
-    let pos = 1;
-    if ('apps-menu' in Main.panel.statusArea)
-	pos = 2;
-    Main.panel.addToStatusArea('frenchrepublicancalendar-menu', _indicator, pos, 'center');
-}
-
-function disable() {
-    _indicator.destroy();
+    disable() {
+        if (_indicator) {
+            _indicator.destroy();
+            _indicator = null;
+        }
+    }
 }
 
 
