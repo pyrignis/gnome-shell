@@ -2,64 +2,55 @@
 
 ## Prerequisites
 
-### Node.js and npm
-
-[Node.js 22](https://nodejs.org/) (with npm) is required for the JavaScript checks. This is the exact major version used by CI (see `node-version: 22` in [.github/workflows/ci.yml](.github/workflows/ci.yml)).
-
-- `npm run check` validates the JavaScript syntax with `node --check`.
-- `npm test` loads the real `extension.js` with mocked GNOME Shell 45+ APIs. It checks the extension lifecycle, the original calendar calculations, historical dates, offset controls, metadata, and required runtime files.
-
 ### uv
 
-[uv](https://docs.astral.sh/uv/) is required for packaging and static analysis:
+[uv](https://docs.astral.sh/uv/) is required for packaging:
 
-- `./scripts/package_extension.sh` uses `uv run --no-project python3` to read `metadata.json`, run `scripts/validate_archive.py`, and run `scripts/zip_archive.py` in lightweight mode.
-- Shexli (the extensions.gnome.org static analyzer) is run with `uvx --from shexli shexli <archive>.zip`.
+- `./scripts/package_extension.sh` uses `uv run --no-project python3` to read `metadata.json` and to run `scripts/zip_archive.py` in lightweight mode.
 
 ### GNOME tools and Gettext
 
-By default, the packaging script uses `gnome-extensions pack` when the command is available and falls back to Python's standard `zipfile` module otherwise. The explicit `--zip-only` mode always uses `zipfile`, even when GNOME Shell is installed; it requires neither GNOME Shell nor a `zip` executable. Both paths compile the catalogs from `po/` in a staging directory. CI uses this lightweight mode, installs Gettext, and does not install GNOME Shell.
+By default, the packaging script uses `gnome-extensions pack` when the command is available and falls back to Python's standard `zipfile` module otherwise. The explicit `--zip-only` mode always uses `zipfile`, even when GNOME Shell is installed; it requires neither GNOME Shell nor a `zip` executable. Both paths compile the catalogs from `po/` in a staging directory. CI (parent harness and the release workflow) uses this lightweight mode, installs Gettext, and does not install GNOME Shell.
 
 - `gnome-shell` is optional and only needed for the default `gnome-extensions pack` path.
 - `gettext` provides `xgettext` and `msgmerge` for `scripts/update_translations.sh`, and `msgfmt` for compiling catalogs during packaging.
 
 On Fedora, install `gettext` for packaging and translation regeneration. The `gnome-shell` package is optional for the default path; no `zip` package is needed.
 
-## Tests and packaging
+## Where the tests live
+
+Unit tests (JavaScript with mocked GNOME Shell 45+ APIs), archive validation, the Shexli static-analyzer gate and routine CI are maintained in the parent harness workspace `pyrignis/gnome-shell-extensions` (private), which pins this repository as a submodule by SHA and runs its own CI on the pinned commit (phase E4, parent issue #7). The JavaScript tests moved there in phase E4a and run against this repository's runtime directory; this repository keeps no test copies. Node.js 22 is required there, not here.
+
+To run the full check chain on a pinned SHA, use the parent workspace commands from the parent repository root: `./scripts/test.sh`, `./scripts/build.sh`, `./scripts/validate.sh`, `./scripts/gate.sh`.
+
+## Packaging
 
 ```sh
-npm run check        # JavaScript syntax check
-npm test             # Unit tests with mocked GNOME Shell APIs
 ./scripts/update_translations.sh   # Refresh PO catalogs after string changes
-./scripts/package_extension.sh     # Compile catalogs, build and validate the ZIP
+./scripts/package_extension.sh     # Compile catalogs and build the ZIP
 ./scripts/package_extension.sh --zip-only   # Lightweight build without GNOME tools
 ```
 
 `./scripts/update_translations.sh` refreshes `po/messages.pot` and the existing PO catalogs when translatable strings change. Review the resulting catalog diffs before committing them.
 
-`./scripts/package_extension.sh` creates `french-republican-calendar@pyrignis.github.io.zip` and compiles the catalogs from `po/` in a staging directory on every build. Compiled `.mo` files are build artifacts, not tracked sources. The default path uses `gnome-extensions pack --podir --gettext-domain` when available; `--zip-only` compiles the catalogs with `msgfmt` and uses the Python `zipfile` packager in `scripts/zip_archive.py`. Both paths validate the archive with `scripts/validate_archive.py` unless `--build-only` is specified.
+`./scripts/package_extension.sh` creates `french-republican-calendar@pyrignis.github.io.zip` and compiles the catalogs from `po/` in a staging directory on every build. Compiled `.mo` files are build artifacts, not tracked sources. The default path uses `gnome-extensions pack --podir --gettext-domain` when available; `--zip-only` compiles the catalogs with `msgfmt` and uses the Python `zipfile` packager in `scripts/zip_archive.py`. The script only builds: archive validation is performed by the parent harness, not here.
 
-The `gnome-extension.json` manifest declares the build, test, archive-validation, and Shexli contracts consumed by the parent `pyrignis/gnome-shell-extensions` workspace. Standalone commands remain supported for independent extension development; legacy tools are removed only after their replacement and callers have been reviewed.
+The `gnome-extension.json` manifest declares the build, archive-validation, and Shexli contracts consumed by the parent `pyrignis/gnome-shell-extensions` workspace; its declared build command is `./scripts/package_extension.sh --zip-only`.
 
-To build the same archive without running the legacy validator, use:
+## `StButton` child ownership
 
-```sh
-./scripts/package_extension.sh --build-only --zip-only
-```
-
-The default invocation remains **build + validate**. The parent workspace runs the build-only, zip-only form and performs validation with its own shared tooling. Both flags are accepted in either order.
-
-### `StButton` child ownership
-
-`St.Button` extends `StBin`. Register a label with `set_child()` (or the `child` property), not generic `add_child()`. On GNOME 45, `StBin` container removal only detaches the child recorded by `set_child()`; using `add_child()` can make `clutter_actor_dispose` abort during disable. The regression test `offset button registers its label through StBin.set_child for GNOME 45 teardown` guards this API contract.
+`St.Button` extends `StBin`. Register a label with `set_child()` (or the `child` property), not generic `add_child()`. On GNOME 45, `StBin` container removal only detaches the child recorded by `set_child()`; using `add_child()` can make `clutter_actor_dispose` abort during disable. The regression test `offset button registers its label through StBin.set_child for GNOME 45 teardown` guards this API contract; it is maintained in the parent harness (`tests/extensions/french-republican-calendar/` there).
 
 Sources: [GNOME Shell 45.10 — `StButton` extends `StBin`](https://github.com/GNOME/gnome-shell/blob/45.10/src/st/st-button.c#L92) and [`StBin` container removal](https://github.com/GNOME/gnome-shell/blob/45.10/src/st/st-bin.c#L73-L80).
 
-GitHub Actions runs the tests on every push and pull request. The package job installs Gettext, uses `--zip-only` without installing GNOME Shell or a `zip` executable, builds and validates the extension archive, runs Shexli, and uploads it as the `french-republican-calendar-gnome` artifact. Pushing a tag named `v*` also attaches the archive to a GitHub release.
+## CI and releases
+
+Routine CI (tests, packaging, archive validation, Shexli gate) runs in the parent harness workspace on the pinned SHA of this repository; a pull request here does not trigger it — extension changes must be accompanied by a parent pull request that reviews and updates the submodule gitlink. This repository keeps a single workflow, [.github/workflows/release.yml](.github/workflows/release.yml): on a pushed tag `v*` it rebuilds the archive from the tagged commit and attaches it to a GitHub release. It does not validate the archive — see the mandatory pre-tag checklist in [PUBLISHING.md](PUBLISHING.md).
 
 ## Real Shell tests on Wayland
 
-- Distinguish static checks, mocked tests (`npm test`) and validation in a real GNOME Shell.
+- Distinguish static checks, mocked tests (maintained in the parent harness) and validation in a real GNOME Shell.
+- The parent harness provides the disposable-container real-Shell runner (`scripts/smoke.sh` in the parent workspace) used for the strict GNOME 45–51 validation runs; prefer it over host-session procedures.
 - **Use a new nested GNOME Shell with `--devkit` first.** Do not ask for a logout/login for routine tests or to reload the host shell.
 - The GJS guide explains that the JavaScript engine cannot unload ESM code: start a **new GNOME Shell process** after code changes. `gnome-extensions disable` followed by `enable` changes the extension lifecycle but does not guarantee that the module or its metadata is reloaded. Start a fresh test process after each change instead of repeating only disable/enable. This workflow is derived from the guide and has not been tested on the reference machine.
 - The following command is documented for GNOME 49 and later, but **has not been tested on the reference machine**:
@@ -84,7 +75,7 @@ Sources:
 
 ## Local installation for testing
 
-Build the archive with `./scripts/package_extension.sh` or download the archive produced by GitHub Actions or a release. Installation and enabling change extension state and require the appropriate approval. Run the following commands **only in the approved test environment described above**, not as a host-shell reload procedure:
+Build the archive with `./scripts/package_extension.sh` or download it from a GitHub release. Installation and enabling change extension state and require the appropriate approval. Run the following commands **only in the approved test environment described above**, not as a host-shell reload procedure:
 
 ```sh
 gnome-extensions install french-republican-calendar@pyrignis.github.io.zip
