@@ -538,11 +538,6 @@ const FrenchRepublicanCalendarTopMenu = GObject.registerClass(
         changeOffsetMinusOne() { this.changeOffset(-1,true); }
         changeOffsetPlusOne() { this.changeOffset(1,true); }
         changeOffsetToday() { this.changeOffset(0,false); }
-        updateOffset(slider, value) {
-            let days = Math.round(value * 400);
-            this.offsetval = days;
-            this.update();
-        }
         update() {
             this._setDate();
             const upd = [ 'top', 'longdate', 'longdateb', 'julian' , 'iso', 'offset' ];
@@ -562,8 +557,6 @@ const FrenchRepublicanCalendarTopMenu = GObject.registerClass(
             jrr = astro.jd_to_french_revolutionary(jj);
             if (jj != 0) {
                 jrrr = astro.jd_to_french_revolutionary(j);
-            } else {
-                jrrr = jrr;
             }
             let offgd = astro.jd_to_gregorian(jj);
             let daymonth=this._daymonth(jrr);
