@@ -1,14 +1,15 @@
 #!/bin/sh
+# Build the extension archive only. Archive validation, the Shexli gate and
+# all tests live in the parent harness workspace (phase E4b, parent issue #7):
+# this script stages the runtime directory, compiles the catalogs and packs.
 set -eu
 
-BUILD_ONLY=0
 ZIP_ONLY=0
 while [ "$#" -gt 0 ]; do
     case "$1" in
-        --build-only) BUILD_ONLY=1 ;;
         --zip-only) ZIP_ONLY=1 ;;
         *)
-            printf 'Usage: %s [--build-only] [--zip-only]\n' "$0" >&2
+            printf 'Usage: %s [--zip-only]\n' "$0" >&2
             exit 2
             ;;
     esac
@@ -74,7 +75,4 @@ else
     uv run --no-project python3 "$ROOT/scripts/zip_archive.py" "$STAGING/$UUID" "$ARCHIVE"
 fi
 
-if [ "$BUILD_ONLY" -eq 0 ]; then
-    uv run --no-project python3 "$ROOT/scripts/validate_archive.py" "$ARCHIVE"
-fi
 printf '%s\n' "$ARCHIVE"

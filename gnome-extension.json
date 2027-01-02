@@ -7,18 +7,8 @@
     "fr"
   ],
   "build": {
-    "command": "./scripts/package_extension.sh --build-only --zip-only",
+    "command": "./scripts/package_extension.sh --zip-only",
     "archive": "french-republican-calendar@pyrignis.github.io.zip"
-  },
-  "tests": {
-    "commands": [
-      "npm run check",
-      "npm test",
-      "python3 -m unittest tests/test_shexli_gate.py",
-      "sh -n scripts/smoke_test_wayland.sh",
-      "sh scripts/smoke_test_wayland.sh usage > /dev/null",
-      "sh scripts/smoke_test_wayland.sh checklist > /dev/null"
-    ]
   },
   "validation": {
     "required_archive_files": [
