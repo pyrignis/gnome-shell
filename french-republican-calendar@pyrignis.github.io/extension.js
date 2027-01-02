@@ -447,6 +447,17 @@ Astro.prototype = {
 
 const astro = new Astro();
 
+// Menu width heuristics inherited from upstream. The natural width is
+// estimated from the ISO item's single-line height: get_preferred_height()
+// called with a very large for_width returns the unconstrained (single
+// line) height, multiplied by MENU_WIDTH_HEIGHT_FACTOR. The menu is at
+// least Main.panel.width / MENU_MIN_WIDTH_PANEL_DIVISOR wide. The width is
+// set at init and recomputed at each menu open, because the panel width
+// can change between enable() and the first open (monitor, scaling).
+const MENU_WIDTH_FOR_HEIGHT_REQUEST = 900000;
+const MENU_WIDTH_HEIGHT_FACTOR = 12;
+const MENU_MIN_WIDTH_PANEL_DIVISOR = 6;
+
 // Define class
 
 const FrenchRepublicanCalendarTopMenu = GObject.registerClass(
@@ -515,15 +526,23 @@ const FrenchRepublicanCalendarTopMenu = GObject.registerClass(
             this._offsetitem.add_child(this._moreforwardButton);
             this._moreforwardButton.disconnector = this._moreforwardButton.connect('clicked', this.changeOffsetPlusThirty.bind(this));
             this.menu.addMenuItem(this._offsetitem);
-            let naturalSize=this.iso.get_preferred_height(900000)[0]*12;
-            let minSize=Main.panel.width/6;
-            if (minSize>naturalSize) {
+            this._updateMenuWidth();
+            this.menu.connect('open-state-changed', (menu, isOpen) => {
+                if (isOpen) {
+                    this._updateMenuWidth();
+                }
+            });
+
+            this.update();
+        }
+        _updateMenuWidth() {
+            let naturalSize = this.iso.get_preferred_height(MENU_WIDTH_FOR_HEIGHT_REQUEST)[0] * MENU_WIDTH_HEIGHT_FACTOR;
+            let minSize = Main.panel.width / MENU_MIN_WIDTH_PANEL_DIVISOR;
+            if (minSize > naturalSize) {
                 this.menu.actor.set_width(minSize);
             } else {
                 this.menu.actor.set_width(naturalSize);
             }
-
-            this.update();
         }
         changeOffset(value,relative) {
             if (relative) {
@@ -538,11 +557,6 @@ const FrenchRepublicanCalendarTopMenu = GObject.registerClass(
         changeOffsetMinusOne() { this.changeOffset(-1,true); }
         changeOffsetPlusOne() { this.changeOffset(1,true); }
         changeOffsetToday() { this.changeOffset(0,false); }
-        updateOffset(slider, value) {
-            let days = Math.round(value * 400);
-            this.offsetval = days;
-            this.update();
-        }
         update() {
             this._setDate();
             const upd = [ 'top', 'longdate', 'longdateb', 'julian' , 'iso', 'offset' ];
@@ -562,8 +576,6 @@ const FrenchRepublicanCalendarTopMenu = GObject.registerClass(
             jrr = astro.jd_to_french_revolutionary(jj);
             if (jj != 0) {
                 jrrr = astro.jd_to_french_revolutionary(j);
-            } else {
-                jrrr = jrr;
             }
             let offgd = astro.jd_to_gregorian(jj);
             let daymonth=this._daymonth(jrr);

@@ -15,16 +15,10 @@ This utility displays the current date of the [French Republican Calendar](http:
 
 It also displays (when clicked) details such as the name of the day and the aspect celebrated this day (often a plant or an instrument of labor).
 
-![Version 8 in action](french-republican-calendar@pyrignis.github.io/screenshot.png?raw=true "Version 8 in action")
+![Screenshot of the original upstream extension (version 8)](french-republican-calendar@pyrignis.github.io/screenshot.png?raw=true "Screenshot of the original upstream extension (version 8)")
 
+## Credits
 
-## Evolution of the extension :
-
- 1. Integration with the real `datetime` box would be really great, but it may involve a lot of code redundancy (fragile) with the original code. The date would appear in the `datetime` button, and the extended info in the date and time panel (below the calendar).
- 2. The astronomical computations routines come from [fourmilab](https://www.fourmilab.ch/documents/calendar/). There are plenty of other fun calendars there. The date could be also displayed in Hebrew, Mayan, Islamic or Persion version! So cool... (ongoing ; hebrew and islamic calendars already in).
-
-## Bugs
-
-The text is not translated, but should it? This is, after all, the **French** Republican Calendar.
+The astronomical computation routines come from [fourmilab](https://www.fourmilab.ch/documents/calendar/) (public domain), as in the original extension by Jean-Christophe Dubacq.
 
 Maintainers: see [DEVELOPMENT.md](DEVELOPMENT.md) for local development and [PUBLISHING.md](PUBLISHING.md) for the extensions.gnome.org submission procedure.
