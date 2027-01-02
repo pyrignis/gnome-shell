@@ -517,6 +517,50 @@ const FrenchRepublicanCalendarTopMenu = GObject.registerClass(
             this.menu.addMenuItem(this._offsetitem);
 
             this.update();
+            this._setStableMenuWidth();
+        }
+
+        // Issue #28 follow-up: the menu width is fixed ONCE at enable, sized to
+        // the longest POSSIBLE content, so the offset buttons never move between
+        // clicks (pure natural sizing made the width follow the current date
+        // text and the buttons shifted under the cursor). Pragmatic bounds,
+        // documented: republican year +1 (covers a year-boundary crossing within
+        // a session), Julian day +36500 (~100 years), ISO year 9999, offset day
+        // count 9999 (offsetval is theoretically unbounded via repeated clicks).
+        _longestMenuTexts() {
+            const visible = (s) => s.replace(/<[^>]*>/g, '');
+            const longest = (arr) => arr.reduce((a, b) => (visible(b).length > visible(a).length ? b : a), '');
+            let now = new Date();
+            let j = astro.gregorian_to_jd(now.getFullYear(), now.getMonth() + 1, now.getDate());
+            let jrr = astro.jd_to_french_revolutionary(j);
+            let yearMax = _romanNumeral(jrr[0] + 1);
+            let dayMax = longest(_dayNames);
+            let monthMax = longest(_monthNames);
+            let saintMax = longest(_saintsNames.flat());
+            let decadeMax = longest(_decadeNames);
+            let offMax = [ '<b>' + _('Today') + '</b>', '<b>' + _('Tomorrow') + '</b>',
+                           '<b>' + _('Yesterday') + '</b>',
+                           _('In <b>{1}</b> days').replace('{1}', 9999),
+                           _('<b>{1}</b> days ago').replace('{1}', 9999) ]
+                         .reduce((a, b) => (visible(b).length > visible(a).length ? b : a), '');
+            return {
+                longdate: dayMax + ', 30 ' + monthMax + ', an ' + yearMax,
+                longdateb: [ '<i>' + saintMax + '</i>, jour 30 de la ' + decadeMax + ' décade',
+                             '30 jour des ' + monthMax ]
+                           .reduce((a, b) => (visible(b).length > visible(a).length ? b : a), ''),
+                julian: '<b>' + _('Julian day') + '</b> ' + (Math.floor(j + 36500) + '.5'),
+                iso: '<b>' + _('ISO-8601 date') + '</b> 9999-12-31',
+                offset: offMax
+            };
+        }
+        _setStableMenuWidth() {
+            const maxes = this._longestMenuTexts();
+            for (const k of [ 'longdate', 'longdateb', 'julian', 'iso', 'offset' ]) {
+                this[k + 'label'].clutter_text.set_markup(maxes[k]);
+            }
+            const w = this.menu.actor.get_preferred_width(-1)[1];
+            this.update(); // restore the real texts
+            this.menu.actor.set_width(w);
         }
         changeOffset(value,relative) {
             if (relative) {
