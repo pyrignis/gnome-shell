@@ -1,0 +1,45 @@
+name: Release
+
+# Autonomous release workflow (phase E4b, parent issue #7): routine tests,
+# archive validation and the Shexli gate live in the parent harness workspace
+# (pyrignis/gnome-shell-extensions, private), which pins this repository as a
+# submodule and runs its CI on the pinned SHA. This workflow only builds the
+# archive from the tagged commit and attaches it to a GitHub release.
+#
+# Pre-tag checklist (mandatory, see PUBLISHING.md): only tag a SHA whose
+# parent gitlink is up to date AND whose parent CI is green on that SHA.
+# The archive rebuilt here has content identical to the parent-validated
+# archive, but bytes may differ (ZIP entry order differs between packaging
+# paths) — validation is by content, never byte-for-byte reproducibility.
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Gettext for catalog compilation
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes gettext
+      - uses: astral-sh/setup-uv@v6
+      - name: Build the extension archive
+        run: ./scripts/package_extension.sh --zip-only
+      - name: Attach the extension to a GitHub release
+        run: gh release create "$GITHUB_REF_NAME" french-republican-calendar@pyrignis.github.io.zip --verify-tag --generate-notes --title "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
